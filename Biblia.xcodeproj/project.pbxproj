@@ -35,7 +35,7 @@
 		EDE4DCCB25B1F9D31236EC8B /* BibliaCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00DF3F688B2F72E4FFFB4266 /* BibliaCoreTests.swift */; };
 		7EC0EE95CDA5944B45725BDA /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 815DB55FF960FEDB3150D60B /* SwiftUI.framework */; };
 		BF7D67F75DF2A532AF8BE66A /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 75F9EB2D88AA8E4BF3CFB38A /* UIKit.framework */; };
-		1AB610AC531D8F491ACA3A7A /* Compression.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 49959CB2F157E164FE912EDF /* Compression.framework */; };
+		1AB610AC531D8F491ACA3A7A /* libcompression.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = 49959CB2F157E164FE912EDF /* libcompression.tbd */; };
 		4D79AD9D122B9C8D4112103B /* UniformTypeIdentifiers.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 23A6AB4E50D589C8E7CAA496 /* UniformTypeIdentifiers.framework */; };
 		27ECCF6F53DAFF5FBA813FCC /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = F1667A705311161453EE03C5 /* libsqlite3.tbd */; };
 		15F72D43F378CCD24BC6BF36 /* biblia_core.sqlite.deflate in Resources */ = {isa = PBXBuildFile; fileRef = 813DDF0765BF589EBA7BA231 /* biblia_core.sqlite.deflate */; };
@@ -85,7 +85,7 @@
 		00DF3F688B2F72E4FFFB4266 /* BibliaCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BibliaCoreTests.swift; path = BibliaTests/BibliaCoreTests.swift; sourceTree = SOURCE_ROOT; };
 		815DB55FF960FEDB3150D60B /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
 		75F9EB2D88AA8E4BF3CFB38A /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
-		49959CB2F157E164FE912EDF /* Compression.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Compression.framework; path = System/Library/Frameworks/Compression.framework; sourceTree = SDKROOT; };
+		49959CB2F157E164FE912EDF /* libcompression.tbd */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.text-based-dylib-definition; name = libcompression.tbd; path = usr/lib/libcompression.tbd; sourceTree = SDKROOT; };
 		23A6AB4E50D589C8E7CAA496 /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = SDKROOT; };
 		F1667A705311161453EE03C5 /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.text-based-dylib-definition; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
 		813DDF0765BF589EBA7BA231 /* biblia_core.sqlite.deflate */ = {isa = PBXFileReference; lastKnownFileType = file; name = biblia_core.sqlite.deflate; path = Resources/biblia_core.sqlite.deflate; sourceTree = SOURCE_ROOT; };
@@ -101,7 +101,7 @@
 			files = (
 				7EC0EE95CDA5944B45725BDA /* SwiftUI.framework in Frameworks */,
 				BF7D67F75DF2A532AF8BE66A /* UIKit.framework in Frameworks */,
-				1AB610AC531D8F491ACA3A7A /* Compression.framework in Frameworks */,
+				1AB610AC531D8F491ACA3A7A /* libcompression.tbd in Frameworks */,
 				4D79AD9D122B9C8D4112103B /* UniformTypeIdentifiers.framework in Frameworks */,
 				27ECCF6F53DAFF5FBA813FCC /* libsqlite3.tbd in Frameworks */,
 			);
@@ -329,7 +329,7 @@
 			children = (
 				815DB55FF960FEDB3150D60B /* SwiftUI.framework */,
 				75F9EB2D88AA8E4BF3CFB38A /* UIKit.framework */,
-				49959CB2F157E164FE912EDF /* Compression.framework */,
+				49959CB2F157E164FE912EDF /* libcompression.tbd */,
 				23A6AB4E50D589C8E7CAA496 /* UniformTypeIdentifiers.framework */,
 				F1667A705311161453EE03C5 /* libsqlite3.tbd */,
 			);
