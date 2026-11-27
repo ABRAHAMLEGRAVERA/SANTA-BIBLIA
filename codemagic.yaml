@@ -1,0 +1,78 @@
+workflows:
+  ios-biblia-unsigned:
+    name: BIBLIA iPadOS 15 (Unsigned IPA)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    environment:
+      vars:
+        XCODE_PROJECT: "Biblia.xcodeproj"
+        XCODE_SCHEME: "Biblia"
+      xcode: latest
+    scripts:
+      - name: Verify bundled resources
+        script: |
+          ls -lh Resources/biblia_core.sqlite.deflate
+      - name: Run unit tests on available iPad Simulator
+        script: |
+          IPAD_SIM_ID=$(xcrun simctl list devices available | grep -E 'iPad.*\([A-F0-9-]{36}\)' | grep -oE '[A-F0-9-]{36}' | head -n1)
+          echo "Using iPad Simulator ID: $IPAD_SIM_ID"
+          if [ -n "$IPAD_SIM_ID" ]; then
+            xcodebuild test \
+              -project "$XCODE_PROJECT" \
+              -scheme "$XCODE_SCHEME" \
+              -destination "platform=iOS Simulator,id=$IPAD_SIM_ID" \
+              CODE_SIGNING_ALLOWED=NO
+          else
+            xcodebuild build-for-testing \
+              -project "$XCODE_PROJECT" \
+              -scheme "$XCODE_SCHEME" \
+              -sdk iphonesimulator \
+              CODE_SIGNING_ALLOWED=NO
+          fi
+      - name: Build release app without code signing
+        script: |
+          xcodebuild clean build \
+            -project "$XCODE_PROJECT" \
+            -scheme "$XCODE_SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
+            CODE_SIGN_IDENTITY="" \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGNING_ALLOWED=NO
+      - name: Package unsigned IPA
+        script: |
+          mkdir -p build/ios/ipa Payload
+          cp -R build/DerivedData/Build/Products/Release-iphoneos/Biblia.app Payload/
+          zip -qry build/ios/ipa/Biblia-unsigned.ipa Payload
+          rm -rf Payload
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+
+  ios-biblia-signed:
+    name: BIBLIA iPadOS 15 (Signed IPA - Requires Apple Signing Profile)
+    max_build_duration: 45
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      ios_signing:
+        distribution_type: ad_hoc
+        bundle_identifier: com.abrahamlegravera.biblia
+      vars:
+        XCODE_PROJECT: "Biblia.xcodeproj"
+        XCODE_SCHEME: "Biblia"
+      xcode: latest
+    scripts:
+      - name: Set up code signing settings on Xcode project
+        script: |
+          xcode-project use-profiles
+      - name: Build signed IPA for iPadOS 15+
+        script: |
+          xcode-project build-ipa \
+            --project "$XCODE_PROJECT" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log

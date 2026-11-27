@@ -1,0 +1,664 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 55;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		785D188FEDD0463A2099D0D7 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = E4083EB9D75F5005EA0B1CCB /* AppDelegate.swift */; };
+		FF546F4F10A4BB8BB2967A6E /* BibliaApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7028B06645F960473E55E01 /* BibliaApp.swift */; };
+		22221C82DE74683D528339EE /* BibleDatabaseManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7D2FD8FABF0CF711F30BA13 /* BibleDatabaseManager.swift */; };
+		9D360FD4A384AE83A4F2D2A3 /* BiblicalDictionaryData.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4B701AE5629DD73FB8550BA /* BiblicalDictionaryData.swift */; };
+		A519CACBAF8A8A38E5352B6D /* SQLiteConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3DA4D769C52983B0529C16D /* SQLiteConnection.swift */; };
+		E10E048380A43221F70CCFF8 /* UserDataStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D6B496C55BD6404C7B83059 /* UserDataStore.swift */; };
+		975632635F28025F0F529A44 /* TranslationImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = D44566823BEA17D2EFB3D170 /* TranslationImporter.swift */; };
+		2BCF39CAD48622E6A1B2D16A /* BibleReferenceParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = D95E5FCA33E2A8B7506ED519 /* BibleReferenceParser.swift */; };
+		3FC12482E1055DC1E15EE8A4 /* HebrewGreekTransliterator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 932925C36579DC73126F8239 /* HebrewGreekTransliterator.swift */; };
+		AC046DD6892516BD53701EF0 /* VerseShareCardRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99EBE289F0E75D6E5161C19D /* VerseShareCardRenderer.swift */; };
+		91624C9FACA79D2DC95E965E /* BibleModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC13D6397AD8999FED704BD6 /* BibleModels.swift */; };
+		7C277275D59DD489698AFF7C /* UserDataModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B91130D53B800E8FF84B5477 /* UserDataModels.swift */; };
+		E8D9C4EA4BD0EF3B3FAD0FD7 /* BibliaTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8BB46F8122D4678004E056BE /* BibliaTheme.swift */; };
+		B99A8F53139072A6B54F5B10 /* BibliaViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 79FD371FFDF8CCD574BEF08E /* BibliaViewModel.swift */; };
+		3C339285081B77999980AA81 /* VersionComparisonView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A445E5D35B12106334EF5C05 /* VersionComparisonView.swift */; };
+		6A32A6DAFFD5191B0C945F03 /* iPadSafeHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AAB38039E49BEDAD51EF140 /* iPadSafeHelpers.swift */; };
+		739376135E89EA1029151028 /* InterlinearReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FACDF4A1EBD47487EB0F392 /* InterlinearReaderView.swift */; };
+		2DD9D0C1722725AF6DA43D18 /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17A3ABD235F88F21AFC2D83C /* LibraryView.swift */; };
+		BEEDC06CBDF9B12B047E0D1A /* RootSplitView.swift in Sources */ = {isa = PBXBuildFile; fileRef = EDC947E822EA1D25E48FDB4E /* RootSplitView.swift */; };
+		BEF282E52C107007BA8653B0 /* BibleReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3B0FD13C50C26B048C2BC066 /* BibleReaderView.swift */; };
+		57797343643C683139DE2705 /* PulpitModeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A9327FB1FA6D86FCD8E3AF /* PulpitModeView.swift */; };
+		08887528574ACEBBDB84C0CA /* QuickNavigatorSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20C01DAB4EDDFF3EC25692AE /* QuickNavigatorSheet.swift */; };
+		6A67755C97DB779A56A021F4 /* BibleSearchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 500232AD3CC37660E7EB3F9A /* BibleSearchView.swift */; };
+		704DEDF55B30C42A1642407E /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55FA17D79AB6C8C78D13F725 /* SettingsView.swift */; };
+		3875C0960AA48749236ECC5D /* ShareVerseSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82A45F4DC46AD69424526D5A /* ShareVerseSheet.swift */; };
+		E80303285DACA9EAED447154 /* StudyWorkspaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 216E9E57497544BEDED67973 /* StudyWorkspaceView.swift */; };
+		EDE4DCCB25B1F9D31236EC8B /* BibliaCoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00DF3F688B2F72E4FFFB4266 /* BibliaCoreTests.swift */; };
+		7EC0EE95CDA5944B45725BDA /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 815DB55FF960FEDB3150D60B /* SwiftUI.framework */; };
+		BF7D67F75DF2A532AF8BE66A /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 75F9EB2D88AA8E4BF3CFB38A /* UIKit.framework */; };
+		1AB610AC531D8F491ACA3A7A /* Compression.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 49959CB2F157E164FE912EDF /* Compression.framework */; };
+		4D79AD9D122B9C8D4112103B /* UniformTypeIdentifiers.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 23A6AB4E50D589C8E7CAA496 /* UniformTypeIdentifiers.framework */; };
+		27ECCF6F53DAFF5FBA813FCC /* libsqlite3.tbd in Frameworks */ = {isa = PBXBuildFile; fileRef = F1667A705311161453EE03C5 /* libsqlite3.tbd */; };
+		15F72D43F378CCD24BC6BF36 /* biblia_core.sqlite.deflate in Resources */ = {isa = PBXBuildFile; fileRef = 813DDF0765BF589EBA7BA231 /* biblia_core.sqlite.deflate */; };
+		6FB2FB0A6EF853969F5C5F4B /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 77D4C1E68145BB4DC45EE487 /* Assets.xcassets */; };
+		D554EB5AF6D081A0EA9EE009 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = AD89A6FDA3F88D75D5781B10 /* LaunchScreen.storyboard */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		394214E2C89FA3401CD1DA99 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = B1B1A0000000000000000000 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = B1B1A0010000000000000001;
+			remoteInfo = Biblia;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		A802F398D810872E35B7CFFD /* Biblia.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Biblia.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		381FD22967FE9B217DF19A37 /* BibliaTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BibliaTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E4083EB9D75F5005EA0B1CCB /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = Biblia/App/AppDelegate.swift; sourceTree = SOURCE_ROOT; };
+		C7028B06645F960473E55E01 /* BibliaApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BibliaApp.swift; path = Biblia/App/BibliaApp.swift; sourceTree = SOURCE_ROOT; };
+		C7D2FD8FABF0CF711F30BA13 /* BibleDatabaseManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BibleDatabaseManager.swift; path = Biblia/Database/BibleDatabaseManager.swift; sourceTree = SOURCE_ROOT; };
+		D4B701AE5629DD73FB8550BA /* BiblicalDictionaryData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BiblicalDictionaryData.swift; path = Biblia/Database/BiblicalDictionaryData.swift; sourceTree = SOURCE_ROOT; };
+		F3DA4D769C52983B0529C16D /* SQLiteConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SQLiteConnection.swift; path = Biblia/Database/SQLiteConnection.swift; sourceTree = SOURCE_ROOT; };
+		3D6B496C55BD6404C7B83059 /* UserDataStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = UserDataStore.swift; path = Biblia/Database/UserDataStore.swift; sourceTree = SOURCE_ROOT; };
+		D44566823BEA17D2EFB3D170 /* TranslationImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = TranslationImporter.swift; path = Biblia/Import/TranslationImporter.swift; sourceTree = SOURCE_ROOT; };
+		D95E5FCA33E2A8B7506ED519 /* BibleReferenceParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BibleReferenceParser.swift; path = Biblia/Logic/BibleReferenceParser.swift; sourceTree = SOURCE_ROOT; };
+		932925C36579DC73126F8239 /* HebrewGreekTransliterator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = HebrewGreekTransliterator.swift; path = Biblia/Logic/HebrewGreekTransliterator.swift; sourceTree = SOURCE_ROOT; };
+		99EBE289F0E75D6E5161C19D /* VerseShareCardRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VerseShareCardRenderer.swift; path = Biblia/Logic/VerseShareCardRenderer.swift; sourceTree = SOURCE_ROOT; };
+		EC13D6397AD8999FED704BD6 /* BibleModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BibleModels.swift; path = Biblia/Models/BibleModels.swift; sourceTree = SOURCE_ROOT; };
+		B91130D53B800E8FF84B5477 /* UserDataModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = UserDataModels.swift; path = Biblia/Models/UserDataModels.swift; sourceTree = SOURCE_ROOT; };
+		8BB46F8122D4678004E056BE /* BibliaTheme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BibliaTheme.swift; path = Biblia/Theme/BibliaTheme.swift; sourceTree = SOURCE_ROOT; };
+		79FD371FFDF8CCD574BEF08E /* BibliaViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BibliaViewModel.swift; path = Biblia/ViewModels/BibliaViewModel.swift; sourceTree = SOURCE_ROOT; };
+		A445E5D35B12106334EF5C05 /* VersionComparisonView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = VersionComparisonView.swift; path = Biblia/Views/Comparison/VersionComparisonView.swift; sourceTree = SOURCE_ROOT; };
+		6AAB38039E49BEDAD51EF140 /* iPadSafeHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = iPadSafeHelpers.swift; path = Biblia/Views/Components/iPadSafeHelpers.swift; sourceTree = SOURCE_ROOT; };
+		4FACDF4A1EBD47487EB0F392 /* InterlinearReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = InterlinearReaderView.swift; path = Biblia/Views/Interlinear/InterlinearReaderView.swift; sourceTree = SOURCE_ROOT; };
+		17A3ABD235F88F21AFC2D83C /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = LibraryView.swift; path = Biblia/Views/Library/LibraryView.swift; sourceTree = SOURCE_ROOT; };
+		EDC947E822EA1D25E48FDB4E /* RootSplitView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = RootSplitView.swift; path = Biblia/Views/Main/RootSplitView.swift; sourceTree = SOURCE_ROOT; };
+		3B0FD13C50C26B048C2BC066 /* BibleReaderView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BibleReaderView.swift; path = Biblia/Views/Reader/BibleReaderView.swift; sourceTree = SOURCE_ROOT; };
+		F3A9327FB1FA6D86FCD8E3AF /* PulpitModeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = PulpitModeView.swift; path = Biblia/Views/Reader/PulpitModeView.swift; sourceTree = SOURCE_ROOT; };
+		20C01DAB4EDDFF3EC25692AE /* QuickNavigatorSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = QuickNavigatorSheet.swift; path = Biblia/Views/Reader/QuickNavigatorSheet.swift; sourceTree = SOURCE_ROOT; };
+		500232AD3CC37660E7EB3F9A /* BibleSearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BibleSearchView.swift; path = Biblia/Views/Search/BibleSearchView.swift; sourceTree = SOURCE_ROOT; };
+		55FA17D79AB6C8C78D13F725 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SettingsView.swift; path = Biblia/Views/Settings/SettingsView.swift; sourceTree = SOURCE_ROOT; };
+		82A45F4DC46AD69424526D5A /* ShareVerseSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ShareVerseSheet.swift; path = Biblia/Views/Sharing/ShareVerseSheet.swift; sourceTree = SOURCE_ROOT; };
+		216E9E57497544BEDED67973 /* StudyWorkspaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = StudyWorkspaceView.swift; path = Biblia/Views/Study/StudyWorkspaceView.swift; sourceTree = SOURCE_ROOT; };
+		00DF3F688B2F72E4FFFB4266 /* BibliaCoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BibliaCoreTests.swift; path = BibliaTests/BibliaCoreTests.swift; sourceTree = SOURCE_ROOT; };
+		815DB55FF960FEDB3150D60B /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		75F9EB2D88AA8E4BF3CFB38A /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		49959CB2F157E164FE912EDF /* Compression.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Compression.framework; path = System/Library/Frameworks/Compression.framework; sourceTree = SDKROOT; };
+		23A6AB4E50D589C8E7CAA496 /* UniformTypeIdentifiers.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UniformTypeIdentifiers.framework; path = System/Library/Frameworks/UniformTypeIdentifiers.framework; sourceTree = SDKROOT; };
+		F1667A705311161453EE03C5 /* libsqlite3.tbd */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.text-based-dylib-definition; name = libsqlite3.tbd; path = usr/lib/libsqlite3.tbd; sourceTree = SDKROOT; };
+		813DDF0765BF589EBA7BA231 /* biblia_core.sqlite.deflate */ = {isa = PBXFileReference; lastKnownFileType = file; name = biblia_core.sqlite.deflate; path = Resources/biblia_core.sqlite.deflate; sourceTree = SOURCE_ROOT; };
+		77D4C1E68145BB4DC45EE487 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; name = Assets.xcassets; path = Biblia/Assets.xcassets; sourceTree = SOURCE_ROOT; };
+		A80C04A8DE191EFF54231CD4 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; name = Info.plist; path = Biblia/Info.plist; sourceTree = SOURCE_ROOT; };
+		57A3119305FF5E2D94A320C0 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Biblia/Base.lproj/LaunchScreen.storyboard; sourceTree = SOURCE_ROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		568F68E198D35FF4680609FD /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				7EC0EE95CDA5944B45725BDA /* SwiftUI.framework in Frameworks */,
+				BF7D67F75DF2A532AF8BE66A /* UIKit.framework in Frameworks */,
+				1AB610AC531D8F491ACA3A7A /* Compression.framework in Frameworks */,
+				4D79AD9D122B9C8D4112103B /* UniformTypeIdentifiers.framework in Frameworks */,
+				27ECCF6F53DAFF5FBA813FCC /* libsqlite3.tbd in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A601CFD25FB632301CF70B19 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		9D0F8F6D2709E354B007F475 = {
+			isa = PBXGroup;
+			children = (
+				A55BDB41E82DC59F88C38428 /* Biblia */,
+				2627180EF4E16377B45227D9 /* BibliaTests */,
+				493018BC481EBE14742D9658 /* Resources */,
+				C875A50ABA6B47E37172BFAD /* Frameworks */,
+				D0E72E68B8A48084EE535660 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A55BDB41E82DC59F88C38428 /* Biblia */ = {
+			isa = PBXGroup;
+			children = (
+				444DA175247B2DC27F1A2DB1 /* App */,
+				05757EC9CA8537FB52DD23D1 /* Database */,
+				446E37F3B715514EA3F28B29 /* Import */,
+				E9631722DEDAADA3394071FA /* Logic */,
+				560B7E707D9129219692F4BF /* Models */,
+				249A5F4060B2928A7F726D3B /* Theme */,
+				0C8AA7EFC21623348A218499 /* ViewModels */,
+				5852E8F7B531A06BFC2DA8CB /* Views */,
+				77D4C1E68145BB4DC45EE487 /* Assets.xcassets */,
+				AD89A6FDA3F88D75D5781B10 /* LaunchScreen.storyboard */,
+				A80C04A8DE191EFF54231CD4 /* Info.plist */,
+			);
+			name = Biblia;
+			sourceTree = "<group>";
+		};
+		265DA1A2325B86D07AEBED1F /* Comparison */ = {
+			isa = PBXGroup;
+			children = (
+				A445E5D35B12106334EF5C05 /* VersionComparisonView.swift */,
+			);
+			name = Comparison;
+			sourceTree = "<group>";
+		};
+		67D3F2EF8EC16EBD8AE36ADC /* Components */ = {
+			isa = PBXGroup;
+			children = (
+				6AAB38039E49BEDAD51EF140 /* iPadSafeHelpers.swift */,
+			);
+			name = Components;
+			sourceTree = "<group>";
+		};
+		B6EDE23F98304B0A34388D77 /* Interlinear */ = {
+			isa = PBXGroup;
+			children = (
+				4FACDF4A1EBD47487EB0F392 /* InterlinearReaderView.swift */,
+			);
+			name = Interlinear;
+			sourceTree = "<group>";
+		};
+		C1DE5EA7036F284B44A49F00 /* Library */ = {
+			isa = PBXGroup;
+			children = (
+				17A3ABD235F88F21AFC2D83C /* LibraryView.swift */,
+			);
+			name = Library;
+			sourceTree = "<group>";
+		};
+		9F6373CC2AAE3A853784E20B /* Main */ = {
+			isa = PBXGroup;
+			children = (
+				EDC947E822EA1D25E48FDB4E /* RootSplitView.swift */,
+			);
+			name = Main;
+			sourceTree = "<group>";
+		};
+		9C147152252E28C830F478F5 /* Reader */ = {
+			isa = PBXGroup;
+			children = (
+				3B0FD13C50C26B048C2BC066 /* BibleReaderView.swift */,
+				F3A9327FB1FA6D86FCD8E3AF /* PulpitModeView.swift */,
+				20C01DAB4EDDFF3EC25692AE /* QuickNavigatorSheet.swift */,
+			);
+			name = Reader;
+			sourceTree = "<group>";
+		};
+		728826D0E3804DCC84A0C76B /* Search */ = {
+			isa = PBXGroup;
+			children = (
+				500232AD3CC37660E7EB3F9A /* BibleSearchView.swift */,
+			);
+			name = Search;
+			sourceTree = "<group>";
+		};
+		B81DCC2AE59BC28FD43E7D86 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				55FA17D79AB6C8C78D13F725 /* SettingsView.swift */,
+			);
+			name = Settings;
+			sourceTree = "<group>";
+		};
+		0E703AE7A560CCEE4282F588 /* Sharing */ = {
+			isa = PBXGroup;
+			children = (
+				82A45F4DC46AD69424526D5A /* ShareVerseSheet.swift */,
+			);
+			name = Sharing;
+			sourceTree = "<group>";
+		};
+		3A77E65E38C0A35A14CAF14F /* Study */ = {
+			isa = PBXGroup;
+			children = (
+				216E9E57497544BEDED67973 /* StudyWorkspaceView.swift */,
+			);
+			name = Study;
+			sourceTree = "<group>";
+		};
+		444DA175247B2DC27F1A2DB1 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				E4083EB9D75F5005EA0B1CCB /* AppDelegate.swift */,
+				C7028B06645F960473E55E01 /* BibliaApp.swift */,
+			);
+			name = App;
+			sourceTree = "<group>";
+		};
+		05757EC9CA8537FB52DD23D1 /* Database */ = {
+			isa = PBXGroup;
+			children = (
+				C7D2FD8FABF0CF711F30BA13 /* BibleDatabaseManager.swift */,
+				D4B701AE5629DD73FB8550BA /* BiblicalDictionaryData.swift */,
+				F3DA4D769C52983B0529C16D /* SQLiteConnection.swift */,
+				3D6B496C55BD6404C7B83059 /* UserDataStore.swift */,
+			);
+			name = Database;
+			sourceTree = "<group>";
+		};
+		446E37F3B715514EA3F28B29 /* Import */ = {
+			isa = PBXGroup;
+			children = (
+				D44566823BEA17D2EFB3D170 /* TranslationImporter.swift */,
+			);
+			name = Import;
+			sourceTree = "<group>";
+		};
+		E9631722DEDAADA3394071FA /* Logic */ = {
+			isa = PBXGroup;
+			children = (
+				D95E5FCA33E2A8B7506ED519 /* BibleReferenceParser.swift */,
+				932925C36579DC73126F8239 /* HebrewGreekTransliterator.swift */,
+				99EBE289F0E75D6E5161C19D /* VerseShareCardRenderer.swift */,
+			);
+			name = Logic;
+			sourceTree = "<group>";
+		};
+		560B7E707D9129219692F4BF /* Models */ = {
+			isa = PBXGroup;
+			children = (
+				EC13D6397AD8999FED704BD6 /* BibleModels.swift */,
+				B91130D53B800E8FF84B5477 /* UserDataModels.swift */,
+			);
+			name = Models;
+			sourceTree = "<group>";
+		};
+		249A5F4060B2928A7F726D3B /* Theme */ = {
+			isa = PBXGroup;
+			children = (
+				8BB46F8122D4678004E056BE /* BibliaTheme.swift */,
+			);
+			name = Theme;
+			sourceTree = "<group>";
+		};
+		0C8AA7EFC21623348A218499 /* ViewModels */ = {
+			isa = PBXGroup;
+			children = (
+				79FD371FFDF8CCD574BEF08E /* BibliaViewModel.swift */,
+			);
+			name = ViewModels;
+			sourceTree = "<group>";
+		};
+		5852E8F7B531A06BFC2DA8CB /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				265DA1A2325B86D07AEBED1F /* Comparison */,
+				67D3F2EF8EC16EBD8AE36ADC /* Components */,
+				B6EDE23F98304B0A34388D77 /* Interlinear */,
+				C1DE5EA7036F284B44A49F00 /* Library */,
+				9F6373CC2AAE3A853784E20B /* Main */,
+				9C147152252E28C830F478F5 /* Reader */,
+				728826D0E3804DCC84A0C76B /* Search */,
+				B81DCC2AE59BC28FD43E7D86 /* Settings */,
+				0E703AE7A560CCEE4282F588 /* Sharing */,
+				3A77E65E38C0A35A14CAF14F /* Study */,
+			);
+			name = Views;
+			sourceTree = "<group>";
+		};
+		2627180EF4E16377B45227D9 /* BibliaTests */ = {
+			isa = PBXGroup;
+			children = (
+				00DF3F688B2F72E4FFFB4266 /* BibliaCoreTests.swift */,
+			);
+			name = BibliaTests;
+			sourceTree = "<group>";
+		};
+		493018BC481EBE14742D9658 /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				813DDF0765BF589EBA7BA231 /* biblia_core.sqlite.deflate */,
+			);
+			name = Resources;
+			sourceTree = "<group>";
+		};
+		C875A50ABA6B47E37172BFAD /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				815DB55FF960FEDB3150D60B /* SwiftUI.framework */,
+				75F9EB2D88AA8E4BF3CFB38A /* UIKit.framework */,
+				49959CB2F157E164FE912EDF /* Compression.framework */,
+				23A6AB4E50D589C8E7CAA496 /* UniformTypeIdentifiers.framework */,
+				F1667A705311161453EE03C5 /* libsqlite3.tbd */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		D0E72E68B8A48084EE535660 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A802F398D810872E35B7CFFD /* Biblia.app */,
+				381FD22967FE9B217DF19A37 /* BibliaTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B1B1A0010000000000000001 /* Biblia */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 69C0131E63F607156798D99C /* Build configuration list for PBXNativeTarget "Biblia" */;
+			buildPhases = (
+				0BE11D7AA0FB949596C19C7B /* Sources */,
+				568F68E198D35FF4680609FD /* Frameworks */,
+				7E867D7715D920492124A11A /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Biblia;
+			productName = Biblia;
+			productReference = A802F398D810872E35B7CFFD /* Biblia.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B1B1A0020000000000000002 /* BibliaTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 096854BE66B949DBF3563850 /* Build configuration list for PBXNativeTarget "BibliaTests" */;
+			buildPhases = (
+				CABD45BD3504E30266EDD601 /* Sources */,
+				A601CFD25FB632301CF70B19 /* Frameworks */,
+				DE791B7FA5CE7E3165EF9C95 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E1F3B86945F9B2384927106F /* PBXTargetDependency */,
+			);
+			name = BibliaTests;
+			productName = BibliaTests;
+			productReference = 381FD22967FE9B217DF19A37 /* BibliaTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B1B1A0000000000000000000 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1500;
+				LastUpgradeCheck = 1500;
+				TargetAttributes = {
+					B1B1A0010000000000000001 = {
+						CreatedOnToolsVersion = 15.0;
+					};
+					B1B1A0020000000000000002 = {
+						CreatedOnToolsVersion = 15.0;
+						TestTargetID = B1B1A0010000000000000001;
+					};
+				};
+			};
+			buildConfigurationList = CF0950AF1657DA88868841D5 /* Build configuration list for PBXProject "Biblia" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = es;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				es,
+				en,
+				Base,
+			);
+			mainGroup = 9D0F8F6D2709E354B007F475;
+			productRefGroup = D0E72E68B8A48084EE535660 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B1B1A0010000000000000001 /* Biblia */,
+				B1B1A0020000000000000002 /* BibliaTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7E867D7715D920492124A11A /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				15F72D43F378CCD24BC6BF36 /* biblia_core.sqlite.deflate in Resources */,
+				6FB2FB0A6EF853969F5C5F4B /* Assets.xcassets in Resources */,
+				D554EB5AF6D081A0EA9EE009 /* LaunchScreen.storyboard in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DE791B7FA5CE7E3165EF9C95 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		0BE11D7AA0FB949596C19C7B /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				785D188FEDD0463A2099D0D7 /* AppDelegate.swift in Sources */,
+				FF546F4F10A4BB8BB2967A6E /* BibliaApp.swift in Sources */,
+				22221C82DE74683D528339EE /* BibleDatabaseManager.swift in Sources */,
+				9D360FD4A384AE83A4F2D2A3 /* BiblicalDictionaryData.swift in Sources */,
+				A519CACBAF8A8A38E5352B6D /* SQLiteConnection.swift in Sources */,
+				E10E048380A43221F70CCFF8 /* UserDataStore.swift in Sources */,
+				975632635F28025F0F529A44 /* TranslationImporter.swift in Sources */,
+				2BCF39CAD48622E6A1B2D16A /* BibleReferenceParser.swift in Sources */,
+				3FC12482E1055DC1E15EE8A4 /* HebrewGreekTransliterator.swift in Sources */,
+				AC046DD6892516BD53701EF0 /* VerseShareCardRenderer.swift in Sources */,
+				91624C9FACA79D2DC95E965E /* BibleModels.swift in Sources */,
+				7C277275D59DD489698AFF7C /* UserDataModels.swift in Sources */,
+				E8D9C4EA4BD0EF3B3FAD0FD7 /* BibliaTheme.swift in Sources */,
+				B99A8F53139072A6B54F5B10 /* BibliaViewModel.swift in Sources */,
+				3C339285081B77999980AA81 /* VersionComparisonView.swift in Sources */,
+				6A32A6DAFFD5191B0C945F03 /* iPadSafeHelpers.swift in Sources */,
+				739376135E89EA1029151028 /* InterlinearReaderView.swift in Sources */,
+				2DD9D0C1722725AF6DA43D18 /* LibraryView.swift in Sources */,
+				BEEDC06CBDF9B12B047E0D1A /* RootSplitView.swift in Sources */,
+				BEF282E52C107007BA8653B0 /* BibleReaderView.swift in Sources */,
+				57797343643C683139DE2705 /* PulpitModeView.swift in Sources */,
+				08887528574ACEBBDB84C0CA /* QuickNavigatorSheet.swift in Sources */,
+				6A67755C97DB779A56A021F4 /* BibleSearchView.swift in Sources */,
+				704DEDF55B30C42A1642407E /* SettingsView.swift in Sources */,
+				3875C0960AA48749236ECC5D /* ShareVerseSheet.swift in Sources */,
+				E80303285DACA9EAED447154 /* StudyWorkspaceView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		CABD45BD3504E30266EDD601 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				EDE4DCCB25B1F9D31236EC8B /* BibliaCoreTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E1F3B86945F9B2384927106F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = B1B1A0010000000000000001 /* Biblia */;
+			targetProxy = 394214E2C89FA3401CD1DA99 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		AD89A6FDA3F88D75D5781B10 /* LaunchScreen.storyboard */ = {
+			isa = PBXVariantGroup;
+			children = (
+				57A3119305FF5E2D94A320C0 /* Base */,
+			);
+			name = LaunchScreen.storyboard;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		D8BDB97DE4866F107DF19710 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_TESTABILITY = YES;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		0E7DB0FC3520D6A9307D0E99 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		8269B06395D456CE0686A6BB /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Biblia/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.abrahamlegravera.biblia;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		C856EC9EB96C3A2B524D309D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_ACCENT_COLOR_NAME = AccentColor;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Biblia/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.abrahamlegravera.biblia;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		DF8645D372AF351D65212626 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.abrahamlegravera.bibliaTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Biblia.app/Biblia";
+			};
+			name = Debug;
+		};
+		4E2F8D368CD0A80E3EC8293D /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.abrahamlegravera.bibliaTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Biblia.app/Biblia";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		CF0950AF1657DA88868841D5 /* Build configuration list for PBXProject "Biblia" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D8BDB97DE4866F107DF19710 /* Debug */,
+				0E7DB0FC3520D6A9307D0E99 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		69C0131E63F607156798D99C /* Build configuration list for PBXNativeTarget "Biblia" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				8269B06395D456CE0686A6BB /* Debug */,
+				C856EC9EB96C3A2B524D309D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		096854BE66B949DBF3563850 /* Build configuration list for PBXNativeTarget "BibliaTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DF8645D372AF351D65212626 /* Debug */,
+				4E2F8D368CD0A80E3EC8293D /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = B1B1A0000000000000000000 /* Project object */;
+}

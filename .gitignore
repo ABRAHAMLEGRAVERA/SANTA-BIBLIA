@@ -1,0 +1,12 @@
+# Xcode / macOS / CodeMagic
+xcuserdata/
+*.xcscmblueprint
+*.xccheckout
+DerivedData/
+build/
+*.ipa
+*.dSYM.zip
+*.dSYM
+.DS_Store
+*.swp
+*~.nib
