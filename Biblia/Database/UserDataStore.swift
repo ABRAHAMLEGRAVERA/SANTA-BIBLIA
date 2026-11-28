@@ -197,7 +197,7 @@ final class UserDataStore {
     // MARK: - Favorites
 
     func fetchFavorites(searchQuery: String = "", collectionId: String? = nil) -> [FavoriteItem] {
-        (try? conn.sync { db in
+        let items: [FavoriteItem] = (try? conn.sync { db in
             var sql = """
             SELECT id, vid, book, chapter, verse, version_id, verse_text, collection_id, tags_json, comment, highlight_color, created_at, updated_at
             FROM favorites
@@ -206,27 +206,16 @@ final class UserDataStore {
             if collectionId != nil {
                 sql += " AND collection_id = ?"
             }
-            let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                sql += " AND (verse_text LIKE ? OR comment LIKE ? OR tags_json LIKE ?)"
-            }
             sql += " ORDER BY updated_at DESC"
 
             let stmt = try conn.prepare(in: db, sql: sql)
-            var idx: Int32 = 1
             if let colId = collectionId {
-                stmt.bindText(idx, colId); idx += 1
-            }
-            if !trimmed.isEmpty {
-                let pat = "%\(trimmed)%"
-                stmt.bindText(idx, pat); idx += 1
-                stmt.bindText(idx, pat); idx += 1
-                stmt.bindText(idx, pat)
+                stmt.bindText(1, colId)
             }
 
-            var items: [FavoriteItem] = []
+            var list: [FavoriteItem] = []
             while stmt.step() == SQLITE_ROW {
-                items.append(FavoriteItem(
+                list.append(FavoriteItem(
                     id: stmt.columnText(0),
                     vid: stmt.columnInt(1),
                     book: stmt.columnInt(2),
@@ -242,8 +231,16 @@ final class UserDataStore {
                     updatedAt: stmt.columnDouble(12)
                 ))
             }
-            return items
+            return list
         }) ?? []
+
+        let needle = Self.normalizeForSearch(searchQuery.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !needle.isEmpty else { return items }
+        return items.filter { item in
+            Self.normalizeForSearch(item.verseText).contains(needle)
+                || Self.normalizeForSearch(item.comment).contains(needle)
+                || item.tags.contains { Self.normalizeForSearch($0).contains(needle) }
+        }
     }
 
     func saveFavorite(_ fav: FavoriteItem) throws {
@@ -337,7 +334,7 @@ final class UserDataStore {
     // MARK: - Study Notes
 
     func fetchNotes(searchQuery: String = "", folderName: String? = nil) -> [StudyNote] {
-        (try? conn.sync { db in
+        let items: [StudyNote] = (try? conn.sync { db in
             var sql = """
             SELECT id, scope, vid, book, chapter, verse, folder_name, title, body, tags_json, created_at, updated_at
             FROM notes
@@ -346,28 +343,16 @@ final class UserDataStore {
             if folderName != nil {
                 sql += " AND folder_name = ?"
             }
-            let trimmed = searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !trimmed.isEmpty {
-                sql += " AND (title LIKE ? OR body LIKE ? OR tags_json LIKE ? OR folder_name LIKE ?)"
-            }
             sql += " ORDER BY updated_at DESC"
 
             let stmt = try conn.prepare(in: db, sql: sql)
-            var idx: Int32 = 1
             if let folder = folderName {
-                stmt.bindText(idx, folder); idx += 1
-            }
-            if !trimmed.isEmpty {
-                let pat = "%\(trimmed)%"
-                stmt.bindText(idx, pat); idx += 1
-                stmt.bindText(idx, pat); idx += 1
-                stmt.bindText(idx, pat); idx += 1
-                stmt.bindText(idx, pat)
+                stmt.bindText(1, folder)
             }
 
-            var items: [StudyNote] = []
+            var list: [StudyNote] = []
             while stmt.step() == SQLITE_ROW {
-                items.append(StudyNote(
+                list.append(StudyNote(
                     id: stmt.columnText(0),
                     scope: stmt.columnText(1),
                     vid: stmt.columnInt(2),
@@ -382,8 +367,17 @@ final class UserDataStore {
                     updatedAt: stmt.columnDouble(11)
                 ))
             }
-            return items
+            return list
         }) ?? []
+
+        let needle = Self.normalizeForSearch(searchQuery.trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !needle.isEmpty else { return items }
+        return items.filter { note in
+            Self.normalizeForSearch(note.title).contains(needle)
+                || Self.normalizeForSearch(note.body).contains(needle)
+                || Self.normalizeForSearch(note.folderName).contains(needle)
+                || note.tags.contains { Self.normalizeForSearch($0).contains(needle) }
+        }
     }
 
     func saveNote(_ note: StudyNote) throws {
@@ -486,5 +480,9 @@ final class UserDataStore {
               let arr = try? JSONDecoder().decode([String].self, from: data)
         else { return [] }
         return arr
+    }
+
+    private static func normalizeForSearch(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es"))
     }
 }
