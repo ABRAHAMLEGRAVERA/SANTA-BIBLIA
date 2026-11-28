@@ -14,7 +14,7 @@ struct PulpitModeView: View {
                     vm.isQuickNavPresented = true
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "book.fill")
+                        Image(systemName: "book.closed.fill")
                         Text(vm.currentReferenceTitle)
                             .font(.title3.weight(.bold))
                         Image(systemName: "chevron.down")
@@ -28,22 +28,6 @@ struct PulpitModeView: View {
                     .cornerRadius(10)
                 }
                 .buttonStyle(.plain)
-
-                Menu {
-                    ForEach(vm.versions) { ver in
-                        Button(ver.shortName) {
-                            vm.switchVersion(ver.id)
-                        }
-                    }
-                } label: {
-                    Text(vm.currentVersion?.shortName ?? vm.settings.defaultVersionId)
-                        .font(.subheadline.weight(.bold))
-                        .foregroundColor(palette.accent)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 8)
-                        .background(palette.accentSoft)
-                        .cornerRadius(10)
-                }
 
                 Spacer()
 
@@ -80,7 +64,7 @@ struct PulpitModeView: View {
                         Text("Salir")
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(Color(red: 0.08, green: 0.09, blue: 0.11))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
                     .background(palette.accent)
@@ -152,7 +136,7 @@ struct PulpitModeView: View {
 
                 Spacer()
 
-                Text("\(vm.currentReferenceTitle) · \(vm.currentVersion?.shortName ?? "")")
+                Text("\(vm.currentReferenceTitle) · \(vm.currentVersion?.shortName ?? "RV1909")")
                     .font(.subheadline.weight(.medium))
                     .foregroundColor(palette.textSecondary)
 
@@ -166,7 +150,7 @@ struct PulpitModeView: View {
                         Image(systemName: "chevron.right")
                     }
                     .font(.headline)
-                    .foregroundColor(.white)
+                    .foregroundColor(Color(red: 0.08, green: 0.09, blue: 0.11))
                     .padding(.horizontal, 18)
                     .padding(.vertical, 10)
                     .background(palette.accent)

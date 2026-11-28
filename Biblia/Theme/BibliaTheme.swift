@@ -16,35 +16,36 @@ struct BibliaPalette {
 
     static func forTheme(_ theme: ReaderTheme) -> BibliaPalette {
         switch theme {
+        case .oscuro:
+            // Paleta oscura cálida optimizada para lectura prolongada sin fatiga visual en iPad
+            return BibliaPalette(
+                background: Color(red: 0.067, green: 0.075, blue: 0.090),          // #111317
+                secondaryBackground: Color(red: 0.090, green: 0.102, blue: 0.125), // #171A20
+                cardBackground: Color(red: 0.114, green: 0.129, blue: 0.161),      // #1D2129
+                elevatedBackground: Color(red: 0.145, green: 0.165, blue: 0.204),  // #252A34
+                textPrimary: Color(red: 0.910, green: 0.890, blue: 0.851),         // #E8E3D9 (sin deslumbramiento)
+                textSecondary: Color(red: 0.608, green: 0.635, blue: 0.690),       // #9BA2B0
+                accent: Color(red: 0.875, green: 0.690, blue: 0.329),              // #DFB054 (oro antiguo suave)
+                accentSoft: Color(red: 0.875, green: 0.690, blue: 0.329).opacity(0.16),
+                divider: Color(red: 0.176, green: 0.200, blue: 0.247),             // #2D333F
+                selectionHighlight: Color(red: 0.875, green: 0.690, blue: 0.329).opacity(0.22),
+                favoriteMark: Color(red: 0.918, green: 0.725, blue: 0.329),
+                bookmarkMark: Color(red: 0.780, green: 0.451, blue: 0.369)
+            )
         case .claro:
             return BibliaPalette(
-                background: Color(red: 0.980, green: 0.973, blue: 0.957),
-                secondaryBackground: Color(red: 0.945, green: 0.933, blue: 0.906),
+                background: Color(red: 0.976, green: 0.969, blue: 0.953),
+                secondaryBackground: Color(red: 0.941, green: 0.929, blue: 0.902),
                 cardBackground: Color(red: 1.000, green: 0.996, blue: 0.988),
-                elevatedBackground: Color(red: 0.965, green: 0.957, blue: 0.937),
-                textPrimary: Color(red: 0.110, green: 0.098, blue: 0.090),
+                elevatedBackground: Color(red: 0.961, green: 0.953, blue: 0.933),
+                textPrimary: Color(red: 0.118, green: 0.106, blue: 0.098),
                 textSecondary: Color(red: 0.420, green: 0.396, blue: 0.369),
                 accent: Color(red: 0.561, green: 0.239, blue: 0.188),
                 accentSoft: Color(red: 0.561, green: 0.239, blue: 0.188).opacity(0.11),
                 divider: Color(red: 0.865, green: 0.843, blue: 0.804),
-                selectionHighlight: Color(red: 0.820, green: 0.675, blue: 0.360).opacity(0.19),
+                selectionHighlight: Color(red: 0.820, green: 0.675, blue: 0.360).opacity(0.20),
                 favoriteMark: Color(red: 0.722, green: 0.518, blue: 0.180),
                 bookmarkMark: Color(red: 0.561, green: 0.239, blue: 0.188)
-            )
-        case .oscuro:
-            return BibliaPalette(
-                background: Color(red: 0.055, green: 0.059, blue: 0.071),
-                secondaryBackground: Color(red: 0.086, green: 0.094, blue: 0.114),
-                cardBackground: Color(red: 0.106, green: 0.114, blue: 0.137),
-                elevatedBackground: Color(red: 0.133, green: 0.141, blue: 0.169),
-                textPrimary: Color(red: 0.918, green: 0.898, blue: 0.863),
-                textSecondary: Color(red: 0.616, green: 0.596, blue: 0.565),
-                accent: Color(red: 0.831, green: 0.659, blue: 0.341),
-                accentSoft: Color(red: 0.831, green: 0.659, blue: 0.341).opacity(0.15),
-                divider: Color(red: 0.200, green: 0.212, blue: 0.247),
-                selectionHighlight: Color(red: 0.831, green: 0.659, blue: 0.341).opacity(0.18),
-                favoriteMark: Color(red: 0.859, green: 0.686, blue: 0.357),
-                bookmarkMark: Color(red: 0.780, green: 0.412, blue: 0.353)
             )
         case .sepia:
             return BibliaPalette(
@@ -81,6 +82,19 @@ extension AppSettings {
             return .system(size: size, weight: .regular, design: .default)
         }
     }
+
+    func uiKitReaderFont(sizeOverride: CGFloat? = nil) -> UIFont {
+        let size = sizeOverride ?? CGFloat(fontSize)
+        switch fontStyle {
+        case .serif:
+            if let desc = UIFontDescriptor.preferredFontDescriptor(withTextStyle: .body).withDesign(.serif) {
+                return UIFont(descriptor: desc, size: size)
+            }
+            return UIFont(name: "Georgia", size: size) ?? UIFont.systemFont(ofSize: size)
+        case .sansSerif:
+            return UIFont.systemFont(ofSize: size, weight: .regular)
+        }
+    }
 }
 
 extension Color {
@@ -94,7 +108,7 @@ extension Color {
             g = Double((int >> 8) & 0xFF) / 255.0
             b = Double(int & 0xFF) / 255.0
         } else {
-            r = 0.56; g = 0.24; b = 0.19
+            r = 0.87; g = 0.69; b = 0.33
         }
         self.init(.sRGB, red: r, green: g, blue: b, opacity: 1.0)
     }

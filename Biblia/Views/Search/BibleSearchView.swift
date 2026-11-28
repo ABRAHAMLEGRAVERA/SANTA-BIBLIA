@@ -2,19 +2,24 @@ import SwiftUI
 
 struct BibleSearchView: View {
     @EnvironmentObject private var vm: BibliaViewModel
-    @State private var searchTargetTab: Int = 0 // 0=Biblia, 1=Favoritos, 2=Notas
 
     var body: some View {
         let palette = vm.settings.theme.palette
+        let queryTokens = BibleDatabaseManager.extractSearchTokens(vm.searchQuery)
 
         VStack(spacing: 0) {
-            VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Buscar en las Escrituras")
+                    .font(.title2.weight(.bold))
+                    .foregroundColor(palette.textPrimary)
+
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
                         .foregroundColor(palette.textSecondary)
 
-                    TextField("Buscar palabras, frases exactas (\"...\") o citas (Jn 3:16)", text: $vm.searchQuery)
+                    TextField("Ej. Dios está aquí, amor mundo, o cita Jn 3:16", text: $vm.searchQuery)
                         .textFieldStyle(.plain)
+                        .foregroundColor(palette.textPrimary)
                         .autocapitalization(.none)
                         .disableAutocorrection(true)
                         .onSubmit {
@@ -36,9 +41,9 @@ struct BibleSearchView: View {
                         vm.performSearch(reset: true)
                     }
                     .font(.subheadline.weight(.semibold))
-                    .foregroundColor(.white)
+                    .foregroundColor(Color(red: 0.08, green: 0.09, blue: 0.11))
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 7)
+                    .padding(.vertical, 8)
                     .background(palette.accent)
                     .cornerRadius(8)
                     .buttonStyle(.plain)
@@ -48,79 +53,52 @@ struct BibleSearchView: View {
                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.divider, lineWidth: 1))
                 .cornerRadius(10)
 
-                Picker("Ámbito", selection: $searchTargetTab) {
-                    Text("Escrituras").tag(0)
-                    Text("Favoritos (\(filteredFavorites.count))").tag(1)
-                    Text("Notas (\(filteredNotes.count))").tag(2)
-                }
-                .pickerStyle(.segmented)
-
-                if searchTargetTab == 0 {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 8) {
-                            Menu {
-                                Button("Todas las versiones") {
-                                    vm.searchScopeVersionId = "ALL"
-                                    vm.performSearch(reset: true)
-                                }
-                                ForEach(vm.versions) { ver in
-                                    Button(ver.shortName) {
-                                        vm.searchScopeVersionId = ver.id
-                                        vm.performSearch(reset: true)
-                                    }
-                                }
-                            } label: {
-                                filterChip(
-                                    title: vm.searchScopeVersionId == "ALL" ? "Versión: Todas" : "Versión: \(vm.searchScopeVersionId)",
-                                    palette: palette
-                                )
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        Menu {
+                            Button("Toda la Biblia") {
+                                vm.searchTestamentFilter = 0
+                                vm.searchBookFilter = 0
+                                vm.performSearch(reset: true)
                             }
+                            Button("Antiguo Testamento") {
+                                vm.searchTestamentFilter = 1
+                                vm.searchBookFilter = 0
+                                vm.performSearch(reset: true)
+                            }
+                            Button("Nuevo Testamento") {
+                                vm.searchTestamentFilter = 2
+                                vm.searchBookFilter = 0
+                                vm.performSearch(reset: true)
+                            }
+                        } label: {
+                            let label: String = {
+                                switch vm.searchTestamentFilter {
+                                case 1: return "Testamento: Antiguo"
+                                case 2: return "Testamento: Nuevo"
+                                default: return "Testamento: Todos"
+                                }
+                            }()
+                            filterChip(title: label, palette: palette)
+                        }
 
-                            Menu {
-                                Button("Toda la Biblia") {
+                        Menu {
+                            Button("Todos los libros") {
+                                vm.searchBookFilter = 0
+                                vm.performSearch(reset: true)
+                            }
+                            ForEach(vm.books) { b in
+                                Button(b.nameES) {
+                                    vm.searchBookFilter = b.id
                                     vm.searchTestamentFilter = 0
-                                    vm.searchBookFilter = 0
                                     vm.performSearch(reset: true)
                                 }
-                                Button("Antiguo Testamento") {
-                                    vm.searchTestamentFilter = 1
-                                    vm.searchBookFilter = 0
-                                    vm.performSearch(reset: true)
-                                }
-                                Button("Nuevo Testamento") {
-                                    vm.searchTestamentFilter = 2
-                                    vm.searchBookFilter = 0
-                                    vm.performSearch(reset: true)
-                                }
-                            } label: {
-                                let label: String = {
-                                    switch vm.searchTestamentFilter {
-                                    case 1: return "Testamento: AT"
-                                    case 2: return "Testamento: NT"
-                                    default: return "Testamento: Todos"
-                                    }
-                                }()
-                                filterChip(title: label, palette: palette)
                             }
-
-                            Menu {
-                                Button("Todos los libros") {
-                                    vm.searchBookFilter = 0
-                                    vm.performSearch(reset: true)
-                                }
-                                ForEach(vm.books) { b in
-                                    Button(b.nameES) {
-                                        vm.searchBookFilter = b.id
-                                        vm.searchTestamentFilter = 0
-                                        vm.performSearch(reset: true)
-                                    }
-                                }
-                            } label: {
-                                filterChip(
-                                    title: vm.searchBookFilter == 0 ? "Libro: Todos" : "Libro: \(vm.bookName(for: vm.searchBookFilter))",
-                                    palette: palette
-                                )
-                            }
+                        } label: {
+                            filterChip(
+                                title: vm.searchBookFilter == 0 ? "Libro: Todos" : "Libro: \(vm.bookName(for: vm.searchBookFilter))",
+                                palette: palette
+                            )
                         }
                     }
                 }
@@ -132,151 +110,96 @@ struct BibleSearchView: View {
 
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 10) {
-                    if searchTargetTab == 0 {
-                        if let ref = vm.detectedReference {
-                            Button {
-                                vm.navigateTo(book: ref.book, chapter: ref.chapter, verse: ref.verseStart)
-                                vm.activeSection = .reader
-                            } label: {
-                                HStack {
-                                    Image(systemName: "arrow.right.circle.fill")
-                                    Text("Abrir cita: \(vm.bookName(for: ref.book)) \(ref.chapter)\(ref.verseStart.map { ":\($0)" } ?? "")")
-                                        .font(.subheadline.weight(.semibold))
-                                    Spacer()
-                                    Text("Ir ahora")
-                                        .font(.caption.weight(.bold))
-                                }
-                                .foregroundColor(.white)
-                                .padding(14)
-                                .background(palette.accent)
-                                .cornerRadius(10)
+                    if let ref = vm.detectedReference {
+                        Button {
+                            vm.navigateTo(book: ref.book, chapter: ref.chapter, verse: ref.verseStart)
+                            vm.activeSection = .reader
+                        } label: {
+                            HStack {
+                                Image(systemName: "arrow.right.circle.fill")
+                                Text("Abrir cita: \(vm.bookName(for: ref.book)) \(ref.chapter)\(ref.verseStart.map { ":\($0)" } ?? "")")
+                                    .font(.subheadline.weight(.semibold))
+                                Spacer()
+                                Text("Ir ahora")
+                                    .font(.caption.weight(.bold))
                             }
-                            .buttonStyle(.plain)
+                            .foregroundColor(Color(red: 0.08, green: 0.09, blue: 0.11))
+                            .padding(14)
+                            .background(palette.accent)
+                            .cornerRadius(10)
                         }
+                        .buttonStyle(.plain)
+                    }
 
-                        if vm.searchResults.isEmpty && !vm.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty {
-                            Text("No se encontraron versículos para «\(vm.searchQuery)». Prueba otra palabra o quita comillas.")
+                    if vm.searchResults.isEmpty && !vm.searchQuery.trimmingCharacters(in: .whitespaces).isEmpty {
+                        Text("No se encontraron versículos para «\(vm.searchQuery)». Prueba con palabras clave más cortas.")
+                            .font(.subheadline)
+                            .foregroundColor(palette.textSecondary)
+                            .padding(20)
+                    } else if vm.searchResults.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "text.magnifyingglass")
+                                .font(.system(size: 34))
+                                .foregroundColor(palette.accent)
+                            Text("Buscador inteligente de palabras y frases")
+                                .font(.headline)
+                                .foregroundColor(palette.textPrimary)
+                            Text("Localiza versículos según las palabras que coincidan sin importar el orden ni las tildes. Por ejemplo, al buscar «Dios está aquí» también encontrará versículos como «Dios siempre está aquí».")
                                 .font(.subheadline)
                                 .foregroundColor(palette.textSecondary)
-                                .padding(20)
-                        } else if vm.searchResults.isEmpty {
-                            VStack(spacing: 10) {
-                                Image(systemName: "text.magnifyingglass")
-                                    .font(.system(size: 32))
-                                    .foregroundColor(palette.accent)
-                                Text("Búsqueda Bíblica Rápida")
-                                    .font(.headline)
-                                    .foregroundColor(palette.textPrimary)
-                                Text("Busca palabras sin preocuparte por tildes, frases exactas entre comillas o citas como «Salmos 23» o «1 Co 13:4».")
-                                    .font(.subheadline)
-                                    .foregroundColor(palette.textSecondary)
-                                    .multilineTextAlignment(.center)
-                            }
-                            .frame(maxWidth: .infinity)
-                            .padding(32)
-                        } else {
-                            ForEach(vm.searchResults) { hit in
-                                Button {
-                                    vm.navigateTo(book: hit.book, chapter: hit.chapter, verse: hit.verse, versionId: hit.versionId)
-                                    vm.activeSection = .reader
-                                } label: {
-                                    VStack(alignment: .leading, spacing: 5) {
-                                        HStack {
-                                            Text(hit.referenceString)
-                                                .font(.subheadline.weight(.bold))
-                                                .foregroundColor(palette.accent)
-                                            Spacer()
-                                            Text(hit.versionId)
-                                                .font(.caption2.weight(.bold))
-                                                .foregroundColor(palette.textSecondary)
-                                                .padding(.horizontal, 6)
-                                                .padding(.vertical, 2)
-                                                .background(palette.secondaryBackground)
-                                                .cornerRadius(4)
-                                        }
-                                        Text(hit.text)
-                                            .font(.body)
-                                            .foregroundColor(palette.textPrimary)
-                                            .multilineTextAlignment(.leading)
-                                    }
-                                    .padding(14)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .background(palette.cardBackground)
-                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.divider, lineWidth: 1))
-                                    .cornerRadius(10)
-                                }
-                                .buttonStyle(.plain)
-                            }
-
-                            if vm.canLoadMoreSearch {
-                                Button {
-                                    vm.performSearch(reset: false)
-                                } label: {
-                                    Text("Cargar más resultados")
-                                        .font(.subheadline.weight(.semibold))
-                                        .foregroundColor(palette.accent)
-                                        .frame(maxWidth: .infinity)
-                                        .padding(12)
-                                        .background(palette.cardBackground)
-                                        .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.divider, lineWidth: 1))
-                                        .cornerRadius(10)
-                                }
-                                .buttonStyle(.plain)
-                            }
+                                .multilineTextAlignment(.center)
+                                .frame(maxWidth: 520)
                         }
-                    } else if searchTargetTab == 1 {
-                        ForEach(filteredFavorites) { fav in
+                        .frame(maxWidth: .infinity)
+                        .padding(34)
+                    } else {
+                        ForEach(vm.searchResults) { hit in
                             Button {
-                                vm.navigateTo(book: fav.book, chapter: fav.chapter, verse: fav.verse, versionId: fav.versionId)
+                                vm.navigateTo(book: hit.book, chapter: hit.chapter, verse: hit.verse)
                                 vm.activeSection = .reader
                             } label: {
-                                VStack(alignment: .leading, spacing: 5) {
-                                    Text("\(vm.bookName(for: fav.book)) \(fav.chapter):\(fav.verse) · \(fav.versionId)")
-                                        .font(.subheadline.weight(.bold))
-                                        .foregroundColor(palette.accent)
-                                    Text(fav.verseText)
-                                        .font(.body)
-                                        .foregroundColor(palette.textPrimary)
-                                    if !fav.comment.isEmpty {
-                                        Text(fav.comment)
-                                            .font(.caption)
-                                            .foregroundColor(palette.textSecondary)
-                                    }
-                                }
-                                .padding(14)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(palette.cardBackground)
-                                .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.divider, lineWidth: 1))
-                                .cornerRadius(10)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    } else {
-                        ForEach(filteredNotes) { note in
-                            Button {
-                                vm.navigateTo(book: note.book, chapter: note.chapter, verse: note.verse)
-                                vm.activeSection = .study
-                            } label: {
-                                VStack(alignment: .leading, spacing: 5) {
+                                VStack(alignment: .leading, spacing: 6) {
                                     HStack {
-                                        Text(note.title)
+                                        Text(hit.referenceString)
                                             .font(.subheadline.weight(.bold))
                                             .foregroundColor(palette.accent)
                                         Spacer()
-                                        Text(note.folderName)
-                                            .font(.caption2)
-                                            .foregroundColor(palette.textSecondary)
+                                        if hit.totalTermsCount > 1 {
+                                            Text(hit.isFullMatch ? "Todas las palabras" : "\(hit.matchedTermsCount)/\(hit.totalTermsCount) igualdades")
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundColor(hit.isFullMatch ? palette.accent : palette.textSecondary)
+                                                .padding(.horizontal, 8)
+                                                .padding(.vertical, 3)
+                                                .background(hit.isFullMatch ? palette.accentSoft : palette.secondaryBackground)
+                                                .cornerRadius(6)
+                                        }
                                     }
-                                    Text(note.body)
+
+                                    highlightedVerseText(hit.text, tokens: queryTokens, palette: palette)
                                         .font(.body)
-                                        .foregroundColor(palette.textPrimary)
-                                        .lineLimit(3)
+                                        .multilineTextAlignment(.leading)
                                 }
                                 .padding(14)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .background(palette.cardBackground)
                                 .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.divider, lineWidth: 1))
                                 .cornerRadius(10)
+                            }
+                            .buttonStyle(.plain)
+                        }
+
+                        if vm.canLoadMoreSearch {
+                            Button {
+                                vm.performSearch(reset: false)
+                            } label: {
+                                Text("Cargar más resultados")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundColor(palette.accent)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(12)
+                                    .background(palette.cardBackground)
+                                    .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.divider, lineWidth: 1))
+                                    .cornerRadius(10)
                             }
                             .buttonStyle(.plain)
                         }
@@ -288,26 +211,33 @@ struct BibleSearchView: View {
         .background(palette.background)
     }
 
-    private var filteredFavorites: [FavoriteItem] {
-        let q = vm.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return vm.favorites }
-        let norm = q.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_ES"))
-        return vm.favorites.filter {
-            ($0.verseText + " " + $0.comment + " " + $0.tagsDisplay)
-                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_ES"))
-                .contains(norm)
+    private func highlightedVerseText(_ text: String, tokens: [String], palette: BibliaPalette) -> Text {
+        guard !tokens.isEmpty else {
+            return Text(text).foregroundColor(palette.textPrimary)
         }
-    }
-
-    private var filteredNotes: [StudyNote] {
-        let q = vm.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !q.isEmpty else { return vm.notes }
-        let norm = q.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_ES"))
-        return vm.notes.filter {
-            ($0.title + " " + $0.body + " " + $0.folderName)
-                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es_ES"))
-                .contains(norm)
+        let parts = text.components(separatedBy: " ")
+        var combined = Text("")
+        for (idx, part) in parts.enumerated() {
+            if idx > 0 {
+                combined = combined + Text(" ")
+            }
+            let folded = part
+                .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es"))
+                .components(separatedBy: CharacterSet.alphanumerics.inverted)
+                .joined()
+            let isMatch = !folded.isEmpty && tokens.contains { q in
+                folded == q || folded.hasPrefix(q)
+            }
+            if isMatch {
+                combined = combined + Text(part)
+                    .fontWeight(.bold)
+                    .foregroundColor(palette.accent)
+            } else {
+                combined = combined + Text(part)
+                    .foregroundColor(palette.textPrimary)
+            }
         }
+        return combined
     }
 
     private func filterChip(title: String, palette: BibliaPalette) -> some View {

@@ -29,7 +29,6 @@ struct BibleVersion: Identifiable, Hashable, Codable {
     var languageDisplayName: String {
         switch language.lowercased() {
         case "es": return "Español"
-        case "en": return "Inglés"
         case "grc": return "Griego"
         case "heb": return "Hebreo"
         default: return language.uppercased()
@@ -69,7 +68,7 @@ struct BibleReference: Hashable, Codable {
     }
 }
 
-// MARK: - Interlinear & Lexicon
+// MARK: - Interlinear & Greek-Spanish Lexicon
 
 struct InterlinearToken: Identifiable, Hashable {
     var id: String { "\(vid)-\(seq)" }
@@ -77,13 +76,25 @@ struct InterlinearToken: Identifiable, Hashable {
     let seq: Int
     let lang: Int            // 1 = Hebrew, 2 = Greek
     let word: String
+    let translit: String
     let strongs: String
     let morph: String
-    let gloss: String
-    let esAligned: String
+    let gloss: String        // Exact Spanish literal gloss
+    let esAligned: String    // RV1909 word alignment
 
     var isHebrew: Bool { lang == 1 }
     var isGreek: Bool { lang == 2 }
+
+    var primarySpanishMeaning: String {
+        if !gloss.isEmpty { return gloss }
+        if !esAligned.isEmpty { return esAligned }
+        return "—"
+    }
+
+    var displayTranslit: String {
+        if !translit.isEmpty { return translit }
+        return HebrewGreekTransliterator.transliterate(word, isHebrew: isHebrew)
+    }
 }
 
 struct StrongsEntry: Identifiable, Hashable {
@@ -94,8 +105,8 @@ struct StrongsEntry: Identifiable, Hashable {
     let translit: String
     let pronunciation: String
     let derivation: String
-    let definition: String
-    let kjvDef: String
+    let definition: String   // Spanish meanings
+    let kjvDef: String       // Spanish RV1909 usages
 
     var languageLabel: String {
         testament == 1 ? "Hebreo Bíblico" : "Griego Koiné"
@@ -143,9 +154,15 @@ struct SearchResultItem: Identifiable, Hashable {
     let verse: Int
     let bookNameES: String
     let text: String
+    let matchedTermsCount: Int
+    let totalTermsCount: Int
 
     var referenceString: String {
         "\(bookNameES) \(chapter):\(verse)"
+    }
+
+    var isFullMatch: Bool {
+        totalTermsCount == 0 || matchedTermsCount >= totalTermsCount
     }
 }
 

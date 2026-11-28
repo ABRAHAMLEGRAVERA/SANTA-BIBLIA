@@ -37,11 +37,9 @@ enum ReaderFontStyle: String, CaseIterable, Codable, Identifiable {
 
 enum AppWorkspaceSection: String, CaseIterable, Identifiable {
     case reader
-    case study
-    case interlinear
-    case compare
     case search
-    case library
+    case study       // Diccionario Griego → Español
+    case library     // Versículos en Favoritos (Estrella)
     case settings
 
     var id: String { rawValue }
@@ -49,37 +47,33 @@ enum AppWorkspaceSection: String, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .reader: return "Biblia"
-        case .study: return "Estudio"
-        case .interlinear: return "Interlineal"
-        case .compare: return "Comparar"
         case .search: return "Buscar"
-        case .library: return "Guardados"
+        case .study: return "Diccionario"
+        case .library: return "Favoritos"
         case .settings: return "Ajustes"
         }
     }
 
     var systemImage: String {
         switch self {
-        case .reader: return "book.closed"
-        case .study: return "text.book.closed"
-        case .interlinear: return "character.book.closed"
-        case .compare: return "rectangle.split.2x1"
+        case .reader: return "book.closed.fill"
         case .search: return "magnifyingglass"
-        case .library: return "bookmark"
-        case .settings: return "slider.horizontal.3"
+        case .study: return "character.book.closed.fill"
+        case .library: return "star.fill"
+        case .settings: return "gearshape.fill"
         }
     }
 }
 
 struct AppSettings: Codable, Equatable {
     var defaultVersionId: String = "RV1909"
-    var theme: ReaderTheme = .claro
+    var theme: ReaderTheme = .oscuro
     var fontStyle: ReaderFontStyle = .serif
     var fontSize: Double = 20.0
-    var lineSpacing: Double = 8.0
+    var lineSpacing: Double = 9.0
     var showVerseNumbers: Bool = true
     var keepScreenAwakeInPulpit: Bool = true
-    var comparisonVersionIds: [String] = ["RV1909", "KJV", "ASV"]
+    var comparisonVersionIds: [String] = ["RV1909"]
     var interlinearDetailedMode: Bool = true
     var lastBook: Int = 43        // Juan
     var lastChapter: Int = 3      // Capítulo 3
@@ -129,8 +123,8 @@ struct BookmarkItem: Identifiable, Hashable, Codable {
 
 struct StudyNote: Identifiable, Hashable, Codable {
     let id: String
-    let scope: String            // "verse" | "chapter" | "notebook"
-    let vid: Int                 // verse vid or book*1_000_000 + chapter*1_000
+    let scope: String
+    let vid: Int
     let book: Int
     let chapter: Int
     let verse: Int?
@@ -152,19 +146,19 @@ struct ReadingHistoryEntry: Identifiable, Hashable, Codable {
 }
 
 enum VerseCardStyle: String, CaseIterable, Identifiable {
-    case claro
     case oscuro
-    case sepia
     case dorado
+    case claro
+    case sepia
 
     var id: String { rawValue }
 
     var title: String {
         switch self {
-        case .claro: return "Papel"
         case .oscuro: return "Noche"
-        case .sepia: return "Pergamino"
         case .dorado: return "Solemnidad"
+        case .claro: return "Papel"
+        case .sepia: return "Pergamino"
         }
     }
 }

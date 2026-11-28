@@ -9,16 +9,20 @@ final class BibleDatabaseManager {
     private(set) var books: [BibleBook] = []
     private(set) var versions: [BibleVersion] = []
 
+    private let supportDir: URL
     private let coreDBURL: URL
     private let importedDBURL: URL
+    private let coreVersionMarker = "es-rv1909-ognt-v2"
+
+    private var cachedGreekDictionary: [StrongsEntry]?
+    private let dictCacheLock = NSLock()
 
     init(customSupportDirectory: URL? = nil) throws {
-        let supportDir: URL
         if let custom = customSupportDirectory {
-            supportDir = custom
+            self.supportDir = custom
         } else {
             let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
-            supportDir = base.appendingPathComponent("SANTA-BIBLIA", isDirectory: true)
+            self.supportDir = base.appendingPathComponent("SANTA-BIBLIA", isDirectory: true)
         }
         try FileManager.default.createDirectory(at: supportDir, withIntermediateDirectories: true)
 
@@ -37,12 +41,19 @@ final class BibleDatabaseManager {
 
     private func ensureCoreDatabaseReady() throws {
         let fm = FileManager.default
+        let markerURL = supportDir.appendingPathComponent("core_schema_version.txt")
+        let installedMarker = (try? String(contentsOf: markerURL, encoding: .utf8))?
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if fm.fileExists(atPath: coreDBURL.path),
+           installedMarker == coreVersionMarker,
+           let attrs = try? fm.attributesOfItem(atPath: coreDBURL.path),
+           let sz = attrs[.size] as? NSNumber,
+           sz.int64Value > 1_000_000 {
+            return
+        }
+
         if fm.fileExists(atPath: coreDBURL.path) {
-            if let attrs = try? fm.attributesOfItem(atPath: coreDBURL.path),
-               let sz = attrs[.size] as? NSNumber,
-               sz.int64Value > 1_000_000 {
-                return
-            }
             try? fm.removeItem(at: coreDBURL)
         }
 
@@ -50,6 +61,7 @@ final class BibleDatabaseManager {
         if let rawURL = bundle.url(forResource: "biblia_core", withExtension: "sqlite") {
             try fm.copyItem(at: rawURL, to: coreDBURL)
             excludeFromBackup(coreDBURL)
+            try? coreVersionMarker.write(to: markerURL, atomically: true, encoding: .utf8)
             return
         }
 
@@ -66,6 +78,7 @@ final class BibleDatabaseManager {
         try Self.streamDecompressDeflate(from: deflateURL, to: tempURL)
         try fm.moveItem(at: tempURL, to: coreDBURL)
         excludeFromBackup(coreDBURL)
+        try? coreVersionMarker.write(to: markerURL, atomically: true, encoding: .utf8)
     }
 
     private func excludeFromBackup(_ url: URL) {
@@ -314,7 +327,7 @@ final class BibleDatabaseManager {
         return rows
     }
 
-    // MARK: - Fast Offline FTS5 Search
+    // MARK: - Unordered & Equality-Ranked Offline FTS5 Search
 
     func searchVerses(
         query: String,
@@ -324,9 +337,114 @@ final class BibleDatabaseManager {
         limit: Int = 80,
         offset: Int = 0
     ) -> [SearchResultItem] {
-        let cleaned = sanitizeFTSQuery(query)
-        guard !cleaned.isEmpty, !versionIds.isEmpty else { return [] }
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, !versionIds.isEmpty else { return [] }
 
+        let isQuotedPhrase = trimmed.hasPrefix("\"") && trimmed.hasSuffix("\"") && trimmed.count > 2
+        if isQuotedPhrase {
+            let inner = String(trimmed.dropFirst().dropLast())
+                .replacingOccurrences(of: "\"", with: "")
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !inner.isEmpty else { return [] }
+            return runFTSSearchAcrossConnections(
+                ftsQuery: "\"\(inner)\"",
+                queryTokens: [inner],
+                versionIds: versionIds,
+                bookFilter: bookFilter,
+                testamentFilter: testamentFilter,
+                limit: limit,
+                offset: offset
+            )
+        }
+
+        let tokens = Self.extractSearchTokens(trimmed)
+        guard !tokens.isEmpty else { return [] }
+
+        // 1) Coincidencia de todas las palabras sin importar su orden en el versículo
+        let andFTS = tokens.map { "\($0)*" }.joined(separator: " AND ")
+        let poolWindow = offset + limit
+        let fullMatches = runFTSSearchAcrossConnections(
+            ftsQuery: andFTS,
+            queryTokens: tokens,
+            versionIds: versionIds,
+            bookFilter: bookFilter,
+            testamentFilter: testamentFilter,
+            limit: max(poolWindow, 120),
+            offset: 0
+        )
+
+        if tokens.count == 1 || fullMatches.count >= poolWindow {
+            guard offset < fullMatches.count else { return [] }
+            let end = min(fullMatches.count, offset + limit)
+            return Array(fullMatches[offset..<end])
+        }
+
+        // 2) Búsqueda por igualdades parciales cuando faltan palabras en la frase
+        // Ej: "Dios está aquí" encuentra "Dios siempre está aquí" (3/3) y versículos con "Dios" + "aquí" (2/3)
+        let orFTS = tokens.map { "\($0)*" }.joined(separator: " OR ")
+        let rawCandidates = runFTSSearchAcrossConnections(
+            ftsQuery: orFTS,
+            queryTokens: tokens,
+            versionIds: versionIds,
+            bookFilter: bookFilter,
+            testamentFilter: testamentFilter,
+            limit: 320,
+            offset: 0
+        )
+
+        let fullVIDs = Set(fullMatches.map { "\($0.versionId)-\($0.vid)" })
+        let minMatched = tokens.count == 2 ? 1 : max(2, (tokens.count + 1) / 2)
+
+        var partialScored: [(item: SearchResultItem, score: Int)] = []
+        for candidate in rawCandidates {
+            let key = "\(candidate.versionId)-\(candidate.vid)"
+            if fullVIDs.contains(key) { continue }
+            let matched = Self.countMatchedTerms(in: candidate.text, tokens: tokens)
+            if matched >= minMatched {
+                let updated = SearchResultItem(
+                    versionId: candidate.versionId,
+                    vid: candidate.vid,
+                    book: candidate.book,
+                    chapter: candidate.chapter,
+                    verse: candidate.verse,
+                    bookNameES: candidate.bookNameES,
+                    text: candidate.text,
+                    matchedTermsCount: matched,
+                    totalTermsCount: tokens.count
+                )
+                let proximityScore = Self.phraseClosenessScore(in: candidate.text, tokens: tokens)
+                partialScored.append((updated, matched * 100 + proximityScore))
+            }
+        }
+
+        partialScored.sort {
+            if $0.score != $1.score { return $0.score > $1.score }
+            return $0.item.vid < $1.item.vid
+        }
+
+        // También ordenar las coincidencias completas por cercanía de palabras primero
+        let sortedFull = fullMatches.sorted { lhs, rhs in
+            let sL = Self.phraseClosenessScore(in: lhs.text, tokens: tokens)
+            let sR = Self.phraseClosenessScore(in: rhs.text, tokens: tokens)
+            if sL != sR { return sL > sR }
+            return lhs.vid < rhs.vid
+        }
+
+        let merged = sortedFull + partialScored.map { $0.item }
+        guard offset < merged.count else { return [] }
+        let end = min(merged.count, offset + limit)
+        return Array(merged[offset..<end])
+    }
+
+    private func runFTSSearchAcrossConnections(
+        ftsQuery: String,
+        queryTokens: [String],
+        versionIds: [String],
+        bookFilter: Int?,
+        testamentFilter: Int?,
+        limit: Int,
+        offset: Int
+    ) -> [SearchResultItem] {
         var results: [SearchResultItem] = []
         let bundledIds = versionIds.filter { isBundledVersion($0) }
         let importedIds = versionIds.filter { !isBundledVersion($0) }
@@ -334,7 +452,8 @@ final class BibleDatabaseManager {
         if !bundledIds.isEmpty, let coreConn = coreConn {
             results.append(contentsOf: queryFTS(
                 conn: coreConn,
-                ftsQuery: cleaned,
+                ftsQuery: ftsQuery,
+                queryTokens: queryTokens,
                 versionIds: bundledIds,
                 bookFilter: bookFilter,
                 testamentFilter: testamentFilter,
@@ -346,7 +465,8 @@ final class BibleDatabaseManager {
         if !importedIds.isEmpty, let importedConn = importedConn {
             results.append(contentsOf: queryFTS(
                 conn: importedConn,
-                ftsQuery: cleaned,
+                ftsQuery: ftsQuery,
+                queryTokens: queryTokens,
                 versionIds: importedIds,
                 bookFilter: bookFilter,
                 testamentFilter: testamentFilter,
@@ -364,6 +484,7 @@ final class BibleDatabaseManager {
     private func queryFTS(
         conn: SQLiteConnection,
         ftsQuery: String,
+        queryTokens: [String],
         versionIds: [String],
         bookFilter: Int?,
         testamentFilter: Int?,
@@ -403,6 +524,10 @@ final class BibleDatabaseManager {
             while stmt.step() == SQLITE_ROW {
                 let bookId = stmt.columnInt(2)
                 let bookName = self.book(for: bookId)?.nameES ?? "Libro \(bookId)"
+                let verseText = stmt.columnText(5)
+                let matched = queryTokens.count <= 1
+                    ? queryTokens.count
+                    : Self.countMatchedTerms(in: verseText, tokens: queryTokens)
                 items.append(SearchResultItem(
                     versionId: stmt.columnText(0),
                     vid: stmt.columnInt(1),
@@ -410,38 +535,68 @@ final class BibleDatabaseManager {
                     chapter: stmt.columnInt(3),
                     verse: stmt.columnInt(4),
                     bookNameES: bookName,
-                    text: stmt.columnText(5)
+                    text: verseText,
+                    matchedTermsCount: max(1, matched),
+                    totalTermsCount: max(1, queryTokens.count)
                 ))
             }
             return items
         }) ?? []
     }
 
-    private func sanitizeFTSQuery(_ raw: String) -> String {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return "" }
-        // Si el usuario escribió comillas para búsqueda exacta de frase
-        if trimmed.hasPrefix("\"") && trimmed.hasSuffix("\"") && trimmed.count > 2 {
-            let inner = String(trimmed.dropFirst().dropLast())
-                .replacingOccurrences(of: "\"", with: "")
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-            return inner.isEmpty ? "" : "\"\(inner)\""
+    static func extractSearchTokens(_ raw: String) -> [String] {
+        let cleaned = raw
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es"))
+        var unique: [String] = []
+        let parts = cleaned.components(separatedBy: CharacterSet.alphanumerics.inverted)
+        for p in parts where !p.isEmpty {
+            if !unique.contains(p) {
+                unique.append(p)
+            }
         }
-        let tokens = trimmed
-            .components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .filter { !$0.isEmpty }
-        if tokens.isEmpty { return "" }
-        return tokens.map { "\($0)*" }.joined(separator: " AND ")
+        return unique
     }
 
-    // MARK: - Interlinear, Strong's & Concordance
+    private static func countMatchedTerms(in text: String, tokens: [String]) -> Int {
+        let verseTokens = text
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es"))
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+        var matched = 0
+        for q in tokens {
+            if verseTokens.contains(where: { $0 == q || $0.hasPrefix(q) }) {
+                matched += 1
+            }
+        }
+        return matched
+    }
+
+    private static func phraseClosenessScore(in text: String, tokens: [String]) -> Int {
+        guard tokens.count >= 2 else { return 0 }
+        let verseTokens = text
+            .folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es"))
+            .components(separatedBy: CharacterSet.alphanumerics.inverted)
+            .filter { !$0.isEmpty }
+
+        var positions: [Int] = []
+        for q in tokens {
+            if let idx = verseTokens.firstIndex(where: { $0 == q || $0.hasPrefix(q) }) {
+                positions.append(idx)
+            }
+        }
+        guard positions.count >= 2 else { return 0 }
+        let span = (positions.max() ?? 0) - (positions.min() ?? 0)
+        return max(0, 40 - span)
+    }
+
+    // MARK: - Interlinear (Per-Verse & Full Chapter)
 
     func fetchInterlinearTokens(vid: Int) -> [InterlinearToken] {
         guard let coreConn = coreConn else { return [] }
         return (try? coreConn.sync { db in
             let stmt = try coreConn.prepare(
                 in: db,
-                sql: "SELECT seq, lang, word, strongs, morph, gloss, es_aligned FROM interlinear_tokens WHERE vid = ? ORDER BY seq ASC"
+                sql: "SELECT seq, lang, word, translit, strongs, morph, gloss, es_aligned FROM interlinear_tokens WHERE vid = ? ORDER BY seq ASC"
             )
             stmt.bindInt(1, vid)
             var list: [InterlinearToken] = []
@@ -451,14 +606,183 @@ final class BibleDatabaseManager {
                     seq: stmt.columnInt(0),
                     lang: stmt.columnInt(1),
                     word: stmt.columnText(2),
-                    strongs: stmt.columnText(3),
-                    morph: stmt.columnText(4),
-                    gloss: stmt.columnText(5),
-                    esAligned: stmt.columnText(6)
+                    translit: stmt.columnText(3),
+                    strongs: stmt.columnText(4),
+                    morph: stmt.columnText(5),
+                    gloss: stmt.columnText(6),
+                    esAligned: stmt.columnText(7)
                 ))
             }
             return list
         }) ?? []
+    }
+
+    func fetchInterlinearChapter(book: Int, chapter: Int) -> [Int: [InterlinearToken]] {
+        guard let coreConn = coreConn else { return [:] }
+        let startVID = BibleVerse.makeVID(book: book, chapter: chapter, verse: 1)
+        let endVID = BibleVerse.makeVID(book: book, chapter: chapter, verse: 999)
+
+        return (try? coreConn.sync { db in
+            let stmt = try coreConn.prepare(
+                in: db,
+                sql: """
+                SELECT vid, seq, lang, word, translit, strongs, morph, gloss, es_aligned
+                FROM interlinear_tokens
+                WHERE vid BETWEEN ? AND ?
+                ORDER BY vid ASC, seq ASC
+                """
+            )
+            stmt.bindInt(1, startVID)
+            stmt.bindInt(2, endVID)
+
+            var grouped: [Int: [InterlinearToken]] = [:]
+            while stmt.step() == SQLITE_ROW {
+                let vid = stmt.columnInt(0)
+                let verseNum = BibleVerse.parseVID(vid).verse
+                let token = InterlinearToken(
+                    vid: vid,
+                    seq: stmt.columnInt(1),
+                    lang: stmt.columnInt(2),
+                    word: stmt.columnText(3),
+                    translit: stmt.columnText(4),
+                    strongs: stmt.columnText(5),
+                    morph: stmt.columnText(6),
+                    gloss: stmt.columnText(7),
+                    esAligned: stmt.columnText(8)
+                )
+                grouped[verseNum, default: []].append(token)
+            }
+            return grouped
+        }) ?? [:]
+    }
+
+    // MARK: - Greek → Spanish Dictionary & Strong's
+
+    private func loadGreekDictionaryCache() -> [StrongsEntry] {
+        dictCacheLock.lock()
+        if let cached = cachedGreekDictionary {
+            dictCacheLock.unlock()
+            return cached
+        }
+        dictCacheLock.unlock()
+
+        guard let coreConn = coreConn else { return [] }
+        let loaded: [StrongsEntry] = (try? coreConn.sync { db in
+            let stmt = try coreConn.prepare(
+                in: db,
+                sql: """
+                SELECT code, testament, lemma, translit, pronunciation, derivation, definition, kjv_def
+                FROM strongs
+                WHERE testament = 2
+                ORDER BY CAST(SUBSTR(code, 2) AS INTEGER) ASC, code ASC
+                """
+            )
+            var list: [StrongsEntry] = []
+            list.reserveCapacity(5500)
+            while stmt.step() == SQLITE_ROW {
+                list.append(StrongsEntry(
+                    code: stmt.columnText(0),
+                    testament: stmt.columnInt(1),
+                    lemma: stmt.columnText(2),
+                    translit: stmt.columnText(3),
+                    pronunciation: stmt.columnText(4),
+                    derivation: stmt.columnText(5),
+                    definition: stmt.columnText(6),
+                    kjvDef: stmt.columnText(7)
+                ))
+            }
+            return list
+        }) ?? []
+
+        dictCacheLock.lock()
+        cachedGreekDictionary = loaded
+        dictCacheLock.unlock()
+        return loaded
+    }
+
+    func searchGreekDictionary(query: String, limit: Int = 80) -> [StrongsEntry] {
+        let allGreek = loadGreekDictionaryCache()
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+
+        if trimmed.isEmpty {
+            let featuredCodes = [
+                "G25", "G26", "G225", "G266", "G932", "G1411", "G1515",
+                "G1680", "G2316", "G2647", "G2889", "G3056", "G3341",
+                "G4102", "G4151", "G4991", "G5485", "G5547"
+            ]
+            var featured: [StrongsEntry] = []
+            var seen = Set<String>()
+            let byCode = Dictionary(uniqueKeysWithValues: allGreek.map { ($0.code, $0) })
+            for c in featuredCodes {
+                if let e = byCode[c] {
+                    featured.append(e)
+                    seen.insert(c)
+                }
+            }
+            for e in allGreek where !seen.contains(e.code) {
+                featured.append(e)
+                if featured.count >= limit { break }
+            }
+            return Array(featured.prefix(limit))
+        }
+
+        let normQuery = Self.foldForDictionary(trimmed)
+        let normCode = Self.normalizeStrongsCode(trimmed)
+        let strippedGreekQuery = Self.stripGreekDiacritics(trimmed).lowercased()
+
+        var scored: [(entry: StrongsEntry, score: Int)] = []
+        for entry in allGreek {
+            if entry.code == normCode {
+                scored.append((entry, 1000))
+                continue
+            }
+
+            let lemmaPlain = Self.stripGreekDiacritics(entry.lemma).lowercased()
+            let translitFolded = Self.foldForDictionary(entry.translit)
+            let defFolded = Self.foldForDictionary(entry.definition)
+            let kjvFolded = Self.foldForDictionary(entry.kjvDef)
+
+            var score = 0
+            if !strippedGreekQuery.isEmpty && lemmaPlain == strippedGreekQuery {
+                score = 900
+            } else if translitFolded == normQuery {
+                score = 850
+            } else if defFolded == normQuery || kjvFolded == normQuery {
+                score = 800
+            } else if defFolded.hasPrefix(normQuery) || kjvFolded.hasPrefix(normQuery) {
+                score = 600
+            } else if lemmaPlain.hasPrefix(strippedGreekQuery) || translitFolded.hasPrefix(normQuery) {
+                score = 500
+            } else if defFolded.contains(" \(normQuery)") || kjvFolded.contains(" \(normQuery)") {
+                score = 350
+            } else if defFolded.contains(normQuery) || kjvFolded.contains(normQuery)
+                || translitFolded.contains(normQuery) || lemmaPlain.contains(strippedGreekQuery)
+                || entry.code.lowercased().contains(trimmed.lowercased()) {
+                score = 150
+            }
+
+            if score > 0 {
+                scored.append((entry, score))
+            }
+        }
+
+        scored.sort {
+            if $0.score != $1.score { return $0.score > $1.score }
+            return $0.entry.code < $1.entry.code
+        }
+        return Array(scored.prefix(limit).map { $0.entry })
+    }
+
+    private static func foldForDictionary(_ text: String) -> String {
+        text.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: Locale(identifier: "es"))
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func stripGreekDiacritics(_ text: String) -> String {
+        let scalars = text.decomposedStringWithCanonicalMapping.unicodeScalars.filter {
+            !($0.value >= 0x0300 && $0.value <= 0x036F)
+        }
+        return String(String.UnicodeScalarView(scalars))
     }
 
     func fetchStrongs(code: String) -> StrongsEntry? {
@@ -485,6 +809,10 @@ final class BibleDatabaseManager {
     }
 
     func searchStrongs(query: String, limit: Int = 40) -> [StrongsEntry] {
+        let greekHits = searchGreekDictionary(query: query, limit: limit)
+        if !greekHits.isEmpty {
+            return greekHits
+        }
         let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let coreConn = coreConn else { return [] }
         let normalizedCode = Self.normalizeStrongsCode(trimmed)
@@ -711,7 +1039,6 @@ final class BibleDatabaseManager {
     }
 
     private func decodeHebrewMorphology(_ code: String) -> String {
-        // Decodificador estándar ETCBC/OSHB (código morfológico compacto)
         let chars = Array(code)
         guard let first = chars.first else { return code }
         switch first {

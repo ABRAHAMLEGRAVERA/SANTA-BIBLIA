@@ -53,10 +53,17 @@ final class BibliaCoreTests: XCTestCase {
         XCTAssertTrue(hebrew.contains("r"))
     }
 
-    func testCoreDatabaseDecompressionAndQueries() throws {
+    func testSingleSpanishBibleInterlinearAndDictionary() throws {
         let db = try BibleDatabaseManager(customSupportDirectory: tempDir)
         XCTAssertEqual(db.books.count, 66)
-        XCTAssertGreaterThanOrEqual(db.versions.count, 3)
+        XCTAssertEqual(db.versions.count, 1)
+        XCTAssertEqual(db.versions.first?.id, "RV1909")
+
+        // Génesis a Apocalipsis completos
+        let gen1 = db.fetchChapter(versionId: "RV1909", book: 1, chapter: 1)
+        XCTAssertFalse(gen1.isEmpty)
+        let rev22 = db.fetchChapter(versionId: "RV1909", book: 66, chapter: 22)
+        XCTAssertFalse(rev22.isEmpty)
 
         let john3 = db.fetchChapter(versionId: "RV1909", book: 43, chapter: 3)
         XCTAssertEqual(john3.count, 36)
@@ -64,24 +71,32 @@ final class BibliaCoreTests: XCTestCase {
         XCTAssertNotNil(jn316)
         XCTAssertTrue(jn316!.text.contains("amó Dios al mundo"))
 
-        let searchHits = db.searchVerses(query: "amor", versionIds: ["RV1909"], limit: 20)
-        XCTAssertFalse(searchHits.isEmpty)
+        // Búsqueda sin límite de orden ni tildes
+        let unorderedHits = db.searchVerses(query: "mundo Dios unigenito", versionIds: ["RV1909"], limit: 20)
+        XCTAssertTrue(unorderedHits.contains { $0.book == 43 && $0.chapter == 3 && $0.verse == 16 })
 
-        let tokens = db.fetchInterlinearTokens(vid: BibleVerse.makeVID(book: 43, chapter: 3, verse: 16))
-        XCTAssertFalse(tokens.isEmpty)
-        XCTAssertTrue(tokens.contains { $0.strongs == "G25" })
+        // Búsqueda por igualdades parciales cuando el usuario recuerda palabras aproximadas
+        let equalityHits = db.searchVerses(query: "Dios siempre mundo unigenito", versionIds: ["RV1909"], limit: 20)
+        XCTAssertTrue(equalityHits.contains { $0.book == 43 && $0.chapter == 3 && $0.verse == 16 })
 
+        // Interlineal de capítulo completo con glosas exactas en español
+        let chapterTokens = db.fetchInterlinearChapter(book: 43, chapter: 3)
+        XCTAssertEqual(chapterTokens.count, 36)
+        let jn316Tokens = chapterTokens[16] ?? []
+        XCTAssertFalse(jn316Tokens.isEmpty)
+        XCTAssertTrue(jn316Tokens.contains { $0.strongs == "G25" && !$0.gloss.isEmpty && !$0.translit.isEmpty })
+
+        // Diccionario Griego → Español
+        let dictAmor = db.searchGreekDictionary(query: "amor", limit: 20)
+        XCTAssertFalse(dictAmor.isEmpty)
         let strongG25 = db.fetchStrongs(code: "G0025")
         XCTAssertNotNil(strongG25)
         XCTAssertEqual(strongG25?.code, "G25")
-
-        let xrefs = db.fetchCrossReferences(forVID: BibleVerse.makeVID(book: 43, chapter: 3, verse: 16), versionId: "RV1909")
-        XCTAssertFalse(xrefs.isEmpty)
+        XCTAssertFalse(strongG25?.definition.isEmpty ?? true)
     }
 
-    func testUserPersistenceAndModularJSONImport() throws {
+    func testUserPersistenceAndModularRVR1960JSONImport() throws {
         let store = try UserDataStore(customDirectory: tempDir)
-        XCTAssertGreaterThanOrEqual(store.fetchCollections().count, 7)
 
         let fav = FavoriteItem(
             id: "fav-test",
@@ -91,10 +106,10 @@ final class BibliaCoreTests: XCTestCase {
             verse: 16,
             versionId: "RV1909",
             verseText: "Porque de tal manera amó Dios al mundo...",
-            collectionId: "col-promesas",
+            collectionId: nil,
             tags: ["amor", "salvación"],
             comment: "Versículo clave",
-            highlightColor: "#D9B45A",
+            highlightColor: "#DFB054",
             createdAt: 1000,
             updatedAt: 1000
         )
@@ -102,11 +117,11 @@ final class BibliaCoreTests: XCTestCase {
         let fetched = store.fetchFavorites(searchQuery: "salvacion")
         XCTAssertEqual(fetched.count, 1)
 
-        // Probar importación JSON modular
+        // Probar importación JSON local (ejemplo RVR1960)
         let jsonSample = """
         {
-          "translation": "Traducción de Prueba",
-          "short_name": "PRUEBA",
+          "translation": "Reina-Valera 1960",
+          "short_name": "RVR1960",
           "language": "es",
           "books": [
             {
@@ -126,11 +141,11 @@ final class BibliaCoreTests: XCTestCase {
 
         let parsed = try TranslationImporter.parseJSONModule(
             data: jsonSample,
-            fallbackName: "Prueba",
-            customCode: "PRUEBA",
+            fallbackName: "Reina-Valera 1960",
+            customCode: "RVR1960",
             language: "es"
         )
-        XCTAssertEqual(parsed.version.id, "PRUEBA")
+        XCTAssertEqual(parsed.version.id, "RVR1960")
         XCTAssertEqual(parsed.verses.count, 1)
     }
 }

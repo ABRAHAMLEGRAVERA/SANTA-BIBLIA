@@ -14,12 +14,12 @@ struct QuickNavigatorSheet: View {
 
         NavigationView {
             VStack(spacing: 0) {
-                // Buscador directo de cita o libro (ej. "Jn 3:16", "Salmos 23", "Romanos")
                 HStack(spacing: 10) {
                     Image(systemName: "magnifyingglass")
                         .foregroundColor(palette.textSecondary)
-                    TextField("Ir a cita o libro (ej. Jn 3:16, Sal 23, Efesios)", text: $filterText)
+                    TextField("Ir a cita o libro (ej. Jn 3:16, Sal 23, Génesis)", text: $filterText)
                         .textFieldStyle(.plain)
+                        .foregroundColor(palette.textPrimary)
                         .autocapitalization(.none)
                         .disableAutocorrection(true)
                         .onSubmit {
@@ -55,7 +55,7 @@ struct QuickNavigatorSheet: View {
                             Spacer()
                             Image(systemName: "arrow.right")
                         }
-                        .foregroundColor(.white)
+                        .foregroundColor(Color(red: 0.08, green: 0.09, blue: 0.11))
                         .padding(12)
                         .background(palette.accent)
                         .cornerRadius(10)
@@ -65,13 +65,12 @@ struct QuickNavigatorSheet: View {
                     .padding(.top, 10)
                 }
 
-                // Historial rápido reciente
                 if pickedBook == nil && !vm.history.isEmpty {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 8) {
                             ForEach(vm.history.prefix(6)) { item in
                                 Button {
-                                    vm.navigateTo(book: item.book, chapter: item.chapter, verse: item.verse, versionId: item.versionId)
+                                    vm.navigateTo(book: item.book, chapter: item.chapter, verse: item.verse)
                                     dismiss()
                                 } label: {
                                     Text("\(vm.bookName(for: item.book)) \(item.chapter):\(item.verse)")
@@ -98,7 +97,7 @@ struct QuickNavigatorSheet: View {
                 }
             }
             .background(palette.background.ignoresSafeArea())
-            .navigationTitle(pickedBook?.nameES ?? "Selector Rápido")
+            .navigationTitle(pickedBook?.nameES ?? "Libros de la Biblia")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .navigationBarLeading) {
@@ -124,8 +123,8 @@ struct QuickNavigatorSheet: View {
         VStack(spacing: 10) {
             Picker("Testamento", selection: $selectedTestament) {
                 Text("Todos (66)").tag(0)
-                Text("Antiguo T. (39)").tag(1)
-                Text("Nuevo T. (27)").tag(2)
+                Text("Antiguo Testamento (39)").tag(1)
+                Text("Nuevo Testamento (27)").tag(2)
             }
             .pickerStyle(.segmented)
             .padding(.horizontal, 16)
@@ -133,7 +132,7 @@ struct QuickNavigatorSheet: View {
 
             let filtered = filteredBooks
             ScrollView {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 145), spacing: 10)], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), spacing: 10)], spacing: 10) {
                     ForEach(filtered) { book in
                         let isCurrent = book.id == vm.currentBookId
                         Button {
@@ -235,7 +234,7 @@ struct QuickNavigatorSheet: View {
                                     .font(.headline)
                                     .frame(maxWidth: .infinity)
                                     .frame(height: 50)
-                                    .foregroundColor(isCurrent ? .white : palette.textPrimary)
+                                    .foregroundColor(isCurrent ? Color(red: 0.08, green: 0.09, blue: 0.11) : palette.textPrimary)
                                     .background(isCurrent ? palette.accent : palette.cardBackground)
                                     .overlay(RoundedRectangle(cornerRadius: 10).stroke(palette.divider, lineWidth: 1))
                                     .cornerRadius(10)

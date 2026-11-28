@@ -3,9 +3,8 @@ import SwiftUI
 struct SettingsView: View {
     @EnvironmentObject private var vm: BibliaViewModel
     @State private var showImportPicker = false
-    @State private var importName: String = ""
-    @State private var importCode: String = ""
-    @State private var importLang: String = "es"
+    @State private var importName: String = "Reina-Valera 1960"
+    @State private var importCode: String = "RVR1960"
     @State private var showImportOptionsSheet = false
     @State private var pendingImportURL: URL?
     @State private var backupShareURL: URL?
@@ -13,194 +12,261 @@ struct SettingsView: View {
     var body: some View {
         let palette = vm.settings.theme.palette
 
-        Form {
-            Section(header: Text("Lectura y Tipografía")) {
-                Picker("Tema visual", selection: Binding(
-                    get: { vm.settings.theme },
-                    set: { val in vm.updateSettings { $0.theme = val } }
-                )) {
-                    ForEach(ReaderTheme.allCases) { t in
-                        Text(t.displayName).tag(t)
-                    }
-                }
-                .pickerStyle(.segmented)
-
-                Picker("Tipografía", selection: Binding(
-                    get: { vm.settings.fontStyle },
-                    set: { val in vm.updateSettings { $0.fontStyle = val } }
-                )) {
-                    ForEach(ReaderFontStyle.allCases) { f in
-                        Text(f.displayName).tag(f)
-                    }
-                }
-
-                VStack(alignment: .leading) {
-                    HStack {
-                        Text("Tamaño de letra")
-                        Spacer()
-                        Text("\(Int(vm.settings.fontSize)) pt")
-                            .foregroundColor(.secondary)
-                    }
-                    Slider(
-                        value: Binding(
-                            get: { vm.settings.fontSize },
-                            set: { val in vm.updateSettings { $0.fontSize = val } }
-                        ),
-                        in: 14...34,
-                        step: 1
-                    )
-                }
-
-                VStack(alignment: .leading) {
-                    HStack {
-                        Text("Espaciado entre versículos")
-                        Spacer()
-                        Text("\(Int(vm.settings.lineSpacing)) pt")
-                            .foregroundColor(.secondary)
-                    }
-                    Slider(
-                        value: Binding(
-                            get: { vm.settings.lineSpacing },
-                            set: { val in vm.updateSettings { $0.lineSpacing = val } }
-                        ),
-                        in: 2...20,
-                        step: 1
-                    )
-                }
-
-                Toggle("Mostrar números de versículos", isOn: Binding(
-                    get: { vm.settings.showVerseNumbers },
-                    set: { val in vm.updateSettings { $0.showVerseNumbers = val } }
-                ))
-
-                Toggle("Mantener pantalla encendida en modo lectura pública", isOn: Binding(
-                    get: { vm.settings.keepScreenAwakeInPulpit },
-                    set: { val in vm.updateSettings { $0.keepScreenAwakeInPulpit = val } }
-                ))
+        VStack(spacing: 0) {
+            HStack {
+                Text("Ajustes")
+                    .font(.title2.weight(.bold))
+                    .foregroundColor(palette.textPrimary)
+                Spacer()
             }
+            .padding(16)
+            .background(palette.secondaryBackground)
 
-            Section(
-                header: Text("Versiones Bíblicas Instaladas"),
-                footer: Text("Las versiones incluidas son de dominio público. Puedes importar traducciones adicionales legalmente adquiridas (RVR1960, NVI, LBLA, NTV, DHH, etc.) en formato JSON, Zefania/OSIS XML o SQLite.")
-            ) {
-                Picker("Versión predeterminada", selection: Binding(
-                    get: { vm.settings.defaultVersionId },
-                    set: { val in vm.switchVersion(val) }
-                )) {
-                    ForEach(vm.versions) { ver in
-                        Text("\(ver.shortName) — \(ver.name)").tag(ver.id)
+            Rectangle().fill(palette.divider).frame(height: 1)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    // 1. Biblia Activa e Importación RVR1960
+                    settingsCard(title: "BIBLIA EN ESPAÑOL", palette: palette) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(vm.versions) { ver in
+                                let isActive = ver.id == vm.settings.defaultVersionId
+                                HStack(spacing: 12) {
+                                    Button {
+                                        vm.switchVersion(ver.id)
+                                    } label: {
+                                        HStack(spacing: 10) {
+                                            Image(systemName: isActive ? "checkmark.circle.fill" : "circle")
+                                                .foregroundColor(isActive ? palette.accent : palette.textSecondary)
+                                            VStack(alignment: .leading, spacing: 2) {
+                                                Text(ver.name)
+                                                    .font(.subheadline.weight(.semibold))
+                                                    .foregroundColor(palette.textPrimary)
+                                                Text("\(ver.shortName) · \(ver.license)")
+                                                    .font(.caption)
+                                                    .foregroundColor(palette.textSecondary)
+                                            }
+                                            Spacer()
+                                        }
+                                    }
+                                    .buttonStyle(.plain)
+
+                                    if !ver.isBundled {
+                                        Button {
+                                            vm.deleteImportedVersion(id: ver.id)
+                                        } label: {
+                                            Image(systemName: "trash")
+                                                .foregroundColor(.red)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(10)
+                                .background(isActive ? palette.accentSoft : palette.secondaryBackground)
+                                .cornerRadius(10)
+                            }
+
+                            Text("La aplicación incluye Reina-Valera 1909 (dominio público) completa de Génesis a Apocalipsis. Como Reina-Valera 1960 está protegida por derechos de autor de Sociedades Bíblicas Unidas, puedes cargar aquí tu archivo local adquirido (.json, .xml o .sqlite) para activarla como Biblia principal.")
+                                .font(.caption)
+                                .foregroundColor(palette.textSecondary)
+
+                            Button {
+                                showImportPicker = true
+                            } label: {
+                                HStack {
+                                    Image(systemName: "square.and.arrow.down")
+                                    Text("Importar Reina-Valera 1960 local (.json, .xml, .sqlite)")
+                                        .font(.subheadline.weight(.semibold))
+                                }
+                                .foregroundColor(Color(red: 0.08, green: 0.09, blue: 0.11))
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, 11)
+                                .background(palette.accent)
+                                .cornerRadius(10)
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
-                }
 
-                ForEach(vm.versions) { ver in
-                    HStack {
-                        VStack(alignment: .leading, spacing: 3) {
-                            HStack(spacing: 6) {
-                                Text(ver.shortName)
+                    // 2. Apariencia y Lectura
+                    settingsCard(title: "APARIENCIA Y LECTURA", palette: palette) {
+                        VStack(alignment: .leading, spacing: 14) {
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Tema visual")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundColor(palette.textPrimary)
+
+                                HStack(spacing: 8) {
+                                    ForEach(ReaderTheme.allCases) { theme in
+                                        let active = vm.settings.theme == theme
+                                        Button {
+                                            vm.updateSettings { $0.theme = theme }
+                                        } label: {
+                                            Text(theme.displayName)
+                                                .font(.subheadline.weight(.semibold))
+                                                .frame(maxWidth: .infinity)
+                                                .padding(.vertical, 8)
+                                                .background(active ? palette.accent : palette.secondaryBackground)
+                                                .foregroundColor(active ? Color(red: 0.08, green: 0.09, blue: 0.11) : palette.textPrimary)
+                                                .cornerRadius(8)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                            }
+
+                            VStack(alignment: .leading, spacing: 6) {
+                                Text("Tipografía")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundColor(palette.textPrimary)
+
+                                Picker("Tipografía", selection: Binding(
+                                    get: { vm.settings.fontStyle },
+                                    set: { val in vm.updateSettings { $0.fontStyle = val } }
+                                )) {
+                                    ForEach(ReaderFontStyle.allCases) { f in
+                                        Text(f.displayName).tag(f)
+                                    }
+                                }
+                                .pickerStyle(.segmented)
+                            }
+
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text("Tamaño de letra")
+                                        .font(.subheadline)
+                                        .foregroundColor(palette.textPrimary)
+                                    Spacer()
+                                    Text("\(Int(vm.settings.fontSize)) pt")
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundColor(palette.textSecondary)
+                                }
+                                Slider(
+                                    value: Binding(
+                                        get: { vm.settings.fontSize },
+                                        set: { val in vm.updateSettings { $0.fontSize = val } }
+                                    ),
+                                    in: 14...34,
+                                    step: 1
+                                )
+                                .tint(palette.accent)
+                            }
+
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Text("Espaciado entre versículos")
+                                        .font(.subheadline)
+                                        .foregroundColor(palette.textPrimary)
+                                    Spacer()
+                                    Text("\(Int(vm.settings.lineSpacing)) pt")
+                                        .font(.caption.monospacedDigit())
+                                        .foregroundColor(palette.textSecondary)
+                                }
+                                Slider(
+                                    value: Binding(
+                                        get: { vm.settings.lineSpacing },
+                                        set: { val in vm.updateSettings { $0.lineSpacing = val } }
+                                    ),
+                                    in: 2...20,
+                                    step: 1
+                                )
+                                .tint(palette.accent)
+                            }
+
+                            Toggle("Mostrar números de versículos", isOn: Binding(
+                                get: { vm.settings.showVerseNumbers },
+                                set: { val in vm.updateSettings { $0.showVerseNumbers = val } }
+                            ))
+                            .font(.subheadline)
+                            .foregroundColor(palette.textPrimary)
+                            .tint(palette.accent)
+
+                            Toggle("Mantener pantalla encendida en lectura", isOn: Binding(
+                                get: { vm.settings.keepScreenAwakeInPulpit },
+                                set: { val in vm.updateSettings { $0.keepScreenAwakeInPulpit = val } }
+                            ))
+                            .font(.subheadline)
+                            .foregroundColor(palette.textPrimary)
+                            .tint(palette.accent)
+                        }
+                    }
+
+                    // 3. Favoritos y Respaldo
+                    settingsCard(title: "FAVORITOS Y RESPALDO", palette: palette) {
+                        VStack(alignment: .leading, spacing: 12) {
+                            HStack {
+                                Text("Versículos en Favoritos")
+                                    .font(.subheadline)
+                                    .foregroundColor(palette.textPrimary)
+                                Spacer()
+                                Text("\(vm.favorites.count)")
                                     .font(.subheadline.weight(.bold))
                                     .foregroundColor(palette.accent)
-                                Text(ver.name)
-                                    .font(.subheadline)
                             }
-                            Text("\(ver.languageDisplayName) · \(ver.license)")
-                                .font(.caption)
-                                .foregroundColor(.secondary)
+
+                            Button {
+                                backupShareURL = vm.exportUserStudyBackupURL()
+                            } label: {
+                                Label("Exportar favoritos (JSON)", systemImage: "externaldrive.badge.checkmark")
+                                    .font(.subheadline.weight(.semibold))
+                                    .foregroundColor(palette.textPrimary)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(10)
+                                    .background(palette.secondaryBackground)
+                                    .cornerRadius(8)
+                            }
+                            .buttonStyle(.plain)
+
+                            Button {
+                                vm.clearReadingHistory()
+                            } label: {
+                                Text("Borrar historial reciente")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundColor(.red)
+                            }
+                            .buttonStyle(.plain)
                         }
-                        Spacer()
-                        if !ver.isBundled {
-                            Button("Eliminar") {
-                                vm.deleteImportedVersion(id: ver.id)
-                            }
-                            .font(.caption)
-                            .foregroundColor(.red)
-                        } else {
-                            Text("Incluida")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundColor(.secondary)
+                    }
+
+                    // 4. Información Técnica
+                    settingsCard(title: "ACERCA DE BIBLIA", palette: palette) {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("BIBLIA · Edición iPadOS 15+")
+                                .font(.subheadline.weight(.bold))
+                                .foregroundColor(palette.textPrimary)
+                            Text("Optimizada para iPad Air 2 (Apple A8X, 2 GB RAM, iOS 15.8.9). Funcionamiento 100% sin conexión.")
+                                .font(.caption)
+                                .foregroundColor(palette.textSecondary)
+                            Text("• Texto bíblico español completo (66 libros, Génesis a Apocalipsis)\n• Interlineal sincronizado Español / Griego Koiné (OpenGNT Español + SBLGNT)\n• Léxico Griego → Español (5,439 entradas Strong en español)")
+                                .font(.caption2)
+                                .foregroundColor(palette.textSecondary)
+                                .padding(.top, 2)
                         }
                     }
                 }
-
-                Button {
-                    showImportPicker = true
-                } label: {
-                    Label("Importar traducción local (.json, .xml, .sqlite)", systemImage: "square.and.arrow.down")
-                }
-            }
-
-            Section(header: Text("Datos Personales y Respaldo")) {
-                HStack {
-                    Text("Favoritos guardados")
-                    Spacer()
-                    Text("\(vm.favorites.count)").foregroundColor(.secondary)
-                }
-                HStack {
-                    Text("Marcadores")
-                    Spacer()
-                    Text("\(vm.bookmarks.count)").foregroundColor(.secondary)
-                }
-                HStack {
-                    Text("Notas de estudio")
-                    Spacer()
-                    Text("\(vm.notes.count)").foregroundColor(.secondary)
-                }
-                HStack {
-                    Text("Colecciones")
-                    Spacer()
-                    Text("\(vm.collections.count)").foregroundColor(.secondary)
-                }
-
-                Button {
-                    backupShareURL = vm.exportUserStudyBackupURL()
-                } label: {
-                    Label("Exportar respaldo de notas y favoritos (JSON)", systemImage: "externaldrive.badge.checkmark")
-                }
-
-                Button("Borrar historial de lectura") {
-                    vm.clearReadingHistory()
-                }
-                .foregroundColor(.red)
-            }
-
-            Section(header: Text("Acerca de BIBLIA y Fuentes")) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("BIBLIA · Edición iPadOS 15+")
-                        .font(.headline)
-                    Text("Optimizada para iPad Air 2 (Apple A8X, 2 GB RAM, iOS 15.8.9). Funcionamiento 100% sin conexión con SQLite FTS5.")
-                        .font(.caption)
-                        .foregroundColor(.secondary)
-                    Text("Fuentes abiertas y de dominio público integradas:")
-                        .font(.caption.weight(.semibold))
-                        .padding(.top, 4)
-                    Text("• Reina-Valera 1909 (CC0 / Dominio Público)\n• King James Version 1769 & American Standard Version 1901 (Dominio Público)\n• Interlineal Griego SBLGNT (CC BY 4.0) y Hebreo WLCM con alineaciones Aquifer RV1909 (CC0)\n• Diccionario Léxico de Strong (OpenScriptures) y morfología RMAC en español (OpenGNT)\n• Referencias cruzadas OpenBible / Treasury of Scripture Knowledge")
-                        .font(.caption2)
-                        .foregroundColor(.secondary)
-                }
-                .padding(.vertical, 4)
+                .frame(maxWidth: 740, alignment: .leading)
+                .padding(18)
+                .frame(maxWidth: .infinity)
             }
         }
+        .background(palette.background)
         .sheet(isPresented: $showImportPicker) {
             DocumentPickerRepresentable { url in
                 pendingImportURL = url
-                importName = url.deletingPathExtension().lastPathComponent
-                importCode = String(importName.uppercased().prefix(8))
+                importName = "Reina-Valera 1960"
+                importCode = "RVR1960"
                 showImportOptionsSheet = true
             }
         }
         .sheet(isPresented: $showImportOptionsSheet) {
             NavigationView {
                 Form {
-                    Section(header: Text("Datos de la traducción a importar")) {
-                        TextField("Nombre completo (ej. Reina-Valera 1960)", text: $importName)
+                    Section(header: Text("Datos de la Biblia en español")) {
+                        TextField("Nombre (ej. Reina-Valera 1960)", text: $importName)
                         TextField("Siglas (ej. RVR1960)", text: $importCode)
-                        Picker("Idioma", selection: $importLang) {
-                            Text("Español").tag("es")
-                            Text("Inglés").tag("en")
-                            Text("Otro").tag("und")
-                        }
                     }
                 }
-                .navigationTitle("Confirmar Importación")
+                .navigationTitle("Importar Biblia")
                 .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
                     ToolbarItem(placement: .navigationBarLeading) {
@@ -213,7 +279,7 @@ struct SettingsView: View {
                                     url: url,
                                     customName: importName,
                                     customCode: importCode,
-                                    language: importLang
+                                    language: "es"
                                 )
                             }
                             showImportOptionsSheet = false
@@ -230,6 +296,23 @@ struct SettingsView: View {
             if let url = backupShareURL {
                 ShareSheetRepresentable(activityItems: [url])
             }
+        }
+    }
+
+    private func settingsCard<Content: View>(title: String, palette: BibliaPalette, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(title)
+                .font(.caption.weight(.bold))
+                .tracking(0.8)
+                .foregroundColor(palette.accent)
+                .padding(.horizontal, 4)
+
+            content()
+                .padding(16)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(palette.cardBackground)
+                .overlay(RoundedRectangle(cornerRadius: 12).stroke(palette.divider, lineWidth: 1))
+                .cornerRadius(12)
         }
     }
 }
