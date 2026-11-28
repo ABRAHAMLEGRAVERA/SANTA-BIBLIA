@@ -66,7 +66,7 @@ struct SettingsView: View {
                                 .cornerRadius(10)
                             }
 
-                            Text("La aplicación incluye Reina-Valera 1909 (dominio público) completa de Génesis a Apocalipsis. Como Reina-Valera 1960 está protegida por derechos de autor de Sociedades Bíblicas Unidas, puedes cargar aquí tu archivo local adquirido (.json, .xml o .sqlite) para activarla como Biblia principal.")
+                            Text("La aplicación incluye Reina-Valera 1909 (dominio público) completa de Génesis a Apocalipsis. Como Reina-Valera 1960 está protegida por derechos de autor de Sociedades Bíblicas Unidas, puedes cargar aquí tu archivo local adquirido (.json, .xml, .sqlite o .mybible) para activarla como Biblia principal.")
                                 .font(.caption)
                                 .foregroundColor(palette.textSecondary)
 
@@ -75,7 +75,7 @@ struct SettingsView: View {
                             } label: {
                                 HStack {
                                     Image(systemName: "square.and.arrow.down")
-                                    Text("Importar Reina-Valera 1960 local (.json, .xml, .sqlite)")
+                                    Text("Importar Reina-Valera 1960 local (.json, .xml, .sqlite, .mybible)")
                                         .font(.subheadline.weight(.semibold))
                                 }
                                 .foregroundColor(Color(red: 0.08, green: 0.09, blue: 0.11))

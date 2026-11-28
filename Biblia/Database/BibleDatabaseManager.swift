@@ -388,8 +388,9 @@ final class BibleDatabaseManager {
             versionIds: versionIds,
             bookFilter: bookFilter,
             testamentFilter: testamentFilter,
-            limit: 320,
-            offset: 0
+            limit: 500,
+            offset: 0,
+            orderByBM25: true
         )
 
         let fullVIDs = Set(fullMatches.map { "\($0.versionId)-\($0.vid)" })
@@ -443,7 +444,8 @@ final class BibleDatabaseManager {
         bookFilter: Int?,
         testamentFilter: Int?,
         limit: Int,
-        offset: Int
+        offset: Int,
+        orderByBM25: Bool = false
     ) -> [SearchResultItem] {
         var results: [SearchResultItem] = []
         let bundledIds = versionIds.filter { isBundledVersion($0) }
@@ -458,7 +460,8 @@ final class BibleDatabaseManager {
                 bookFilter: bookFilter,
                 testamentFilter: testamentFilter,
                 limit: limit,
-                offset: offset
+                offset: offset,
+                orderByBM25: orderByBM25
             ))
         }
 
@@ -471,11 +474,12 @@ final class BibleDatabaseManager {
                 bookFilter: bookFilter,
                 testamentFilter: testamentFilter,
                 limit: limit,
-                offset: offset
+                offset: offset,
+                orderByBM25: orderByBM25
             ))
         }
 
-        return results.sorted {
+        return orderByBM25 ? results : results.sorted {
             if $0.vid != $1.vid { return $0.vid < $1.vid }
             return $0.versionId < $1.versionId
         }
@@ -489,7 +493,8 @@ final class BibleDatabaseManager {
         bookFilter: Int?,
         testamentFilter: Int?,
         limit: Int,
-        offset: Int
+        offset: Int,
+        orderByBM25: Bool = false
     ) -> [SearchResultItem] {
         let placeholders = versionIds.map { _ in "?" }.joined(separator: ",")
         var sql = """
@@ -505,7 +510,7 @@ final class BibleDatabaseManager {
         } else if testamentFilter == 2 {
             sql += " AND v.book >= 40"
         }
-        sql += " ORDER BY v.vid ASC LIMIT ? OFFSET ?"
+        sql += orderByBM25 ? " ORDER BY bm25(verses_fts) ASC, v.vid ASC LIMIT ? OFFSET ?" : " ORDER BY v.vid ASC LIMIT ? OFFSET ?"
 
         return (try? conn.sync { db in
             let stmt = try conn.prepare(in: db, sql: sql)

@@ -57,7 +57,7 @@ enum TranslationImporter {
                 language: language,
                 books: dbManager.books
             )
-        case "sqlite", "sqlite3", "db":
+        case "sqlite", "sqlite3", "db", "mybible":
             parsed = try parseSQLiteModule(
                 at: url,
                 fallbackName: customName ?? url.deletingPathExtension().lastPathComponent,
@@ -65,7 +65,7 @@ enum TranslationImporter {
                 language: language
             )
         default:
-            throw TranslationImportError.unsupportedFormat("Usa archivos .json, .xml (Zefania/OSIS) o .sqlite/.db")
+            throw TranslationImportError.unsupportedFormat("Usa archivos .json, .xml (Zefania/OSIS) o .sqlite/.db/.mybible")
         }
 
         guard !parsed.verses.isEmpty else {
