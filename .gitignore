@@ -1,4 +1,4 @@
-# Xcode / macOS / CodeMagic
+# Xcode / macOS / CodeMagic build artifacts
 xcuserdata/
 *.xcscmblueprint
 *.xccheckout
@@ -8,5 +8,3 @@ build/
 *.dSYM.zip
 *.dSYM
 .DS_Store
-*.swp
-*~.nib
