@@ -91,3 +91,7 @@ SANTA-BIBLIA/
 3. Ejecuta el flujo que necesites en `codemagic.yaml`:
    - **`ios-biblia-unsigned`**: ejecuta `BibliaTests` en simulador iPad y genera `build/ios/ipa/Biblia-unsigned.ipa` sin requerir certificados de Apple (útil para verificación o firma posterior con AltStore / Sideloadly).
    - **`ios-biblia-signed`**: requiere configurar en CodeMagic tu certificado y perfil de aprovisionamiento (`ad_hoc` / `development` / `app_store`) asociados al Bundle ID `com.abrahamlegravera.biblia` para generar un `.ipa` firmado listo para instalar en el iPad Air 2.
+
+
+## Iteración 1 (importación segura, interlineal más rápido, diagnóstico)
+Ver `INFORME_ITERACION_1.md` y `docs/RVR1960_LICENCIA_Y_IMPORTACION.md`. La app no incluye RVR1960 (derechos de autor); se importa desde una fuente autorizada con validación e integridad. Los PDF no se importan.

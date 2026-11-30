@@ -22,6 +22,7 @@ struct InterlinearReaderView: View {
                     highlightedTokenIds: vm.interlinearHighlightedTokenIds,
                     highlightedSpanishWord: vm.interlinearHighlightedSpanishWord,
                     scrollTargetVerse: vm.interlinearScrollTargetVerse,
+                    isLoading: vm.isInterlinearLoading,
                     onTapSpanishWord: { verse, wordIndex, wordText, totalWords in
                         vm.tapSpanishWordInInterlinear(
                             verse: verse,
@@ -228,6 +229,7 @@ private struct SynchronizedInterlinearSplitView: UIViewControllerRepresentable {
     let highlightedTokenIds: Set<String>
     let highlightedSpanishWord: InterlinearSpanishWordSelection?
     let scrollTargetVerse: Int?
+    let isLoading: Bool
 
     let onTapSpanishWord: (Int, Int, String, Int) -> Void
     let onTapOriginalToken: (InterlinearToken) -> Void
@@ -255,7 +257,8 @@ private struct SynchronizedInterlinearSplitView: UIViewControllerRepresentable {
             favoriteVIDs: favoriteVIDs,
             highlightedTokenIds: highlightedTokenIds,
             highlightedSpanishWord: highlightedSpanishWord,
-            scrollTargetVerse: scrollTargetVerse
+            scrollTargetVerse: scrollTargetVerse,
+            isLoading: isLoading
         )
     }
 }
@@ -287,7 +290,8 @@ private final class SynchronizedSplitViewController: UIViewController, UIScrollV
     private var orderedVerses: [Int] = []
 
     private var isSyncingScroll = false
-    private var lastContentSignature: String = ""
+    private var lastTopSignature: String = ""
+    private var lastBottomSignature: String = ""
     private var lastAppliedHighlightTokenIds: Set<String> = []
     private var lastAppliedSpanishWord: InterlinearSpanishWordSelection?
     private var lastAppliedFavorites: Set<Int> = []
@@ -438,33 +442,47 @@ private final class SynchronizedSplitViewController: UIViewController, UIScrollV
         favoriteVIDs: Set<Int>,
         highlightedTokenIds: Set<String>,
         highlightedSpanishWord: InterlinearSpanishWordSelection?,
-        scrollTargetVerse: Int?
+        scrollTargetVerse: Int?,
+        isLoading: Bool
     ) {
         currentSettings = settings
         currentPalette = settings.theme.palette
 
-        applyChromeColors(isHebrew: isHebrew)
+        applyChromeColors(isHebrew: isHebrew, isLoading: isLoading)
 
         let totalTokens = tokensByVerse.values.reduce(0) { $0 + $1.count }
-        let contentSig = "\(bookId)-\(chapter)-\(settings.defaultVersionId)-\(verses.count)-\(totalTokens)-\(settings.theme.rawValue)-\(settings.fontStyle.rawValue)-\(Int(settings.fontSize))-\(settings.showVerseNumbers)"
+        // Firma de la mitad superior (español): no depende de los tokens. Antes una sola firma incluía el total
+        // de tokens, así que al llegar los datos se reconstruía TODO el capítulo por segunda vez.
+        let topSig = "\(bookId)-\(chapter)-\(settings.defaultVersionId)-\(verses.count)-\(settings.theme.rawValue)-\(settings.fontStyle.rawValue)-\(Int(settings.fontSize))-\(Int(settings.lineSpacing * 10))-\(settings.showVerseNumbers)"
+        // Mientras los tokens cargan no se construye la mitad inferior; se construye una sola vez al llegar.
+        let bottomSig = isLoading ? "\(topSig)-loading" : "\(topSig)-\(totalTokens)"
 
-        if contentSig != lastContentSignature {
-            lastContentSignature = contentSig
-            rebuildContent(
-                verses: verses,
-                tokensByVerse: tokensByVerse,
-                isHebrew: isHebrew,
-                settings: settings,
-                favoriteVIDs: favoriteVIDs
-            )
+        if topSig != lastTopSignature {
+            lastTopSignature = topSig
+            DiagnosticsLog.shared.measure("interlinear.rebuildTop", detail: "\(verses.count) versículos") {
+                rebuildTop(verses: verses, settings: settings, favoriteVIDs: favoriteVIDs)
+            }
+            DiagnosticsLog.shared.end("interlinear.first-paint", label: "interlinear → primer pintado (español)", detail: "\(verses.count) versículos")
             lastAppliedFavorites = favoriteVIDs
-            lastAppliedHighlightTokenIds = []
             lastAppliedSpanishWord = nil
         } else if favoriteVIDs != lastAppliedFavorites {
             lastAppliedFavorites = favoriteVIDs
             for v in verses {
                 topVerseRows[v.verse]?.updateStar(isFavorite: favoriteVIDs.contains(v.id), palette: currentPalette)
             }
+        }
+
+        if bottomSig != lastBottomSignature {
+            lastBottomSignature = bottomSig
+            if isLoading {
+                clearBottom()
+            } else {
+                DiagnosticsLog.shared.measure("interlinear.rebuildBottom", detail: "\(verses.count) versículos, \(totalTokens) palabras") {
+                    rebuildBottom(verses: verses, tokensByVerse: tokensByVerse, isHebrew: isHebrew, settings: settings)
+                }
+                DiagnosticsLog.shared.end("interlinear.complete", label: "interlinear → completo (griego/hebreo)", detail: "\(totalTokens) palabras")
+            }
+            lastAppliedHighlightTokenIds = []
         }
 
         if highlightedSpanishWord != lastAppliedSpanishWord {
@@ -484,19 +502,20 @@ private final class SynchronizedSplitViewController: UIViewController, UIScrollV
             lastAppliedHighlightTokenIds = highlightedTokenIds
         }
 
+        // El desplazamiento al versículo objetivo espera a que existan ambas mitades.
         let targetSig = "\(bookId)-\(chapter)-\(scrollTargetVerse ?? 0)"
-        if let tv = scrollTargetVerse, tv > 1, targetSig != lastScrolledTargetSignature {
+        if let tv = scrollTargetVerse, tv > 1, targetSig != lastScrolledTargetSignature, !isLoading {
             lastScrolledTargetSignature = targetSig
             pendingScrollVerse = tv
             view.setNeedsLayout()
-        } else if contentSig != lastScrolledTargetSignature && scrollTargetVerse == nil {
-            lastScrolledTargetSignature = contentSig
+        } else if scrollTargetVerse == nil, topSig != lastScrolledTargetSignature {
+            lastScrolledTargetSignature = topSig
             topScrollView.setContentOffset(.zero, animated: false)
             bottomScrollView.setContentOffset(.zero, animated: false)
         }
     }
 
-    private func applyChromeColors(isHebrew: Bool) {
+    private func applyChromeColors(isHebrew: Bool, isLoading: Bool = false) {
         let uiBg = UIColor(currentPalette.background)
         let uiBar = UIColor(currentPalette.secondaryBackground)
         let uiAccent = UIColor(currentPalette.accent)
@@ -512,26 +531,23 @@ private final class SynchronizedSplitViewController: UIViewController, UIScrollV
 
         middleDividerBar.backgroundColor = uiBar
         bottomHeaderLabel.textColor = uiAccent
-        bottomHeaderLabel.text = isHebrew
+        let loadingSuffix = isLoading ? " · CARGANDO…" : ""
+        bottomHeaderLabel.text = (isHebrew
             ? "HEBREO BÍBLICO · TOCA CUALQUIER PALABRA PARA VER SU SIGNIFICADO"
-            : "GRIEGO KOINÉ · TOCA CUALQUIER PALABRA PARA VER SU SIGNIFICADO"
+            : "GRIEGO KOINÉ · TOCA CUALQUIER PALABRA PARA VER SU SIGNIFICADO") + loadingSuffix
 
         topScrollView.indicatorStyle = currentSettings.theme == .oscuro ? .white : .default
         bottomScrollView.indicatorStyle = currentSettings.theme == .oscuro ? .white : .default
         _ = uiSecondary
     }
 
-    private func rebuildContent(
+    private func rebuildTop(
         verses: [BibleVerse],
-        tokensByVerse: [Int: [InterlinearToken]],
-        isHebrew: Bool,
         settings: AppSettings,
         favoriteVIDs: Set<Int>
     ) {
         topStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        bottomStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         topVerseRows.removeAll()
-        bottomVerseRows.removeAll()
         orderedVerses = verses.map { $0.verse }
 
         for verse in verses {
@@ -549,7 +565,22 @@ private final class SynchronizedSplitViewController: UIViewController, UIScrollV
             )
             topStack.addArrangedSubview(topRow)
             topVerseRows[verse.verse] = topRow
+        }
+    }
 
+    private func clearBottom() {
+        bottomStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        bottomVerseRows.removeAll()
+    }
+
+    private func rebuildBottom(
+        verses: [BibleVerse],
+        tokensByVerse: [Int: [InterlinearToken]],
+        isHebrew: Bool,
+        settings: AppSettings
+    ) {
+        clearBottom()
+        for verse in verses {
             let tokens = tokensByVerse[verse.verse] ?? []
             let bottomRow = OriginalInterlinearRowView(
                 verseNumber: verse.verse,
@@ -942,6 +973,17 @@ private final class InterlinearWordChipButton: UIControl {
         addTarget(self, action: #selector(handleTap), for: .touchUpInside)
     }
 
+    /// Tamaño natural del chip calculado a partir de las etiquetas (equivale a las restricciones de `setup`:
+    /// 9 pt laterales, 6 pt arriba y abajo, 2 pt entre etiquetas). No dispara Auto Layout.
+    func naturalSize() -> CGSize {
+        let original = originalLabel.intrinsicContentSize
+        let spanish = spanishLabel.intrinsicContentSize
+        return CGSize(
+            width: ceil(max(original.width, spanish.width)) + 18,
+            height: ceil(original.height + 2 + spanish.height) + 12
+        )
+    }
+
     func setHighlighted(_ highlighted: Bool, palette: BibliaPalette) {
         guard highlighted != isChipHighlighted else { return }
         isChipHighlighted = highlighted
@@ -968,19 +1010,43 @@ private final class InterlinearWordChipButton: UIControl {
 private final class InterlinearTokenFlowView: UIView {
     var isRTL = false
     private var chips: [UIView] = []
+    /// Tamaño natural de cada chip, medido UNA sola vez al agregarlo (antes se resolvía Auto Layout por chip
+    /// en cada pasada de intrinsicContentSize y de layoutSubviews).
+    private var chipSizes: [CGSize] = []
     private let hSpacing: CGFloat = 6
     private let vSpacing: CGFloat = 6
     private var lastKnownWidth: CGFloat = 0
 
+    private var cachedWidth: CGFloat = -1
+    private var cachedFrames: [CGRect] = []
+    private var cachedHeight: CGFloat = 0
+    private var framesNeedApply = false
+
     func addChip(_ chip: UIView) {
         chips.append(chip)
+        chipSizes.append(measure(chip))
         addSubview(chip)
+        invalidateLayoutCache()
         invalidateIntrinsicContentSize()
+    }
+
+    private func measure(_ chip: UIView) -> CGSize {
+        if let word = chip as? InterlinearWordChipButton {
+            return word.naturalSize()
+        }
+        return chip.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
+    }
+
+    private func invalidateLayoutCache() {
+        cachedWidth = -1
+        cachedFrames.removeAll(keepingCapacity: true)
+        framesNeedApply = true
     }
 
     override var intrinsicContentSize: CGSize {
         let targetWidth = bounds.width > 10 ? bounds.width : 600
-        return calculateSize(forWidth: targetWidth, applyFrames: false)
+        computeLayoutIfNeeded(forWidth: targetWidth)
+        return CGSize(width: cachedWidth, height: cachedHeight)
     }
 
     override func layoutSubviews() {
@@ -989,40 +1055,52 @@ private final class InterlinearTokenFlowView: UIView {
             lastKnownWidth = bounds.width
             invalidateIntrinsicContentSize()
         }
-        _ = calculateSize(forWidth: max(100, bounds.width), applyFrames: true)
+        computeLayoutIfNeeded(forWidth: max(100, bounds.width))
+        guard framesNeedApply else { return }
+        framesNeedApply = false
+        for (index, chip) in chips.enumerated() where index < cachedFrames.count {
+            chip.frame = cachedFrames[index]
+        }
     }
 
-    private func calculateSize(forWidth width: CGFloat, applyFrames: Bool) -> CGSize {
+    /// Calcula posiciones solo si cambió el ancho o los chips; es aritmética pura sobre tamaños ya medidos.
+    private func computeLayoutIfNeeded(forWidth width: CGFloat) {
+        if abs(width - cachedWidth) < 0.5, cachedFrames.count == chips.count { return }
+
+        var frames: [CGRect] = []
+        frames.reserveCapacity(chips.count)
+        var rowStart = 0
         var x: CGFloat = 0
         var y: CGFloat = 0
         var rowHeight: CGFloat = 0
-        var currentRow: [(view: UIView, size: CGSize, x: CGFloat, y: CGFloat)] = []
 
-        func flushRow() {
-            if applyFrames {
-                for item in currentRow {
-                    let finalX = isRTL ? (width - item.x - item.size.width) : item.x
-                    item.view.frame = CGRect(x: finalX, y: item.y, width: item.size.width, height: item.size.height)
-                }
+        func flushRow(upTo end: Int) {
+            guard rowStart < end else { return }
+            for i in rowStart..<end {
+                let size = frames[i].size
+                let originX = isRTL ? (width - frames[i].origin.x - size.width) : frames[i].origin.x
+                frames[i] = CGRect(x: originX, y: frames[i].origin.y, width: size.width, height: size.height)
             }
-            currentRow.removeAll()
+            rowStart = end
         }
 
-        for chip in chips {
-            let size = chip.systemLayoutSizeFitting(UIView.layoutFittingCompressedSize)
-            let clampedW = min(size.width, width)
+        for (index, natural) in chipSizes.enumerated() {
+            let clampedW = min(natural.width, width)
             if x > 0 && x + clampedW > width {
-                flushRow()
+                flushRow(upTo: index)
                 x = 0
                 y += rowHeight + vSpacing
                 rowHeight = 0
             }
-            currentRow.append((chip, CGSize(width: clampedW, height: size.height), x, y))
+            frames.append(CGRect(x: x, y: y, width: clampedW, height: natural.height))
             x += clampedW + hSpacing
-            rowHeight = max(rowHeight, size.height)
+            rowHeight = max(rowHeight, natural.height)
         }
-        flushRow()
+        flushRow(upTo: frames.count)
 
-        return CGSize(width: width, height: y + rowHeight)
+        cachedWidth = width
+        cachedFrames = frames
+        cachedHeight = frames.isEmpty ? 0 : y + rowHeight
+        framesNeedApply = true
     }
 }

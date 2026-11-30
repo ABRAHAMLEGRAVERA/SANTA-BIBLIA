@@ -8,6 +8,7 @@ struct SettingsView: View {
     @State private var showImportOptionsSheet = false
     @State private var pendingImportURL: URL?
     @State private var backupShareURL: URL?
+    @State private var showDiagnostics = false
 
     var body: some View {
         let palette = vm.settings.theme.palette
@@ -241,6 +242,16 @@ struct SettingsView: View {
                                 .font(.caption2)
                                 .foregroundColor(palette.textSecondary)
                                 .padding(.top, 2)
+
+                            Button {
+                                showDiagnostics = true
+                            } label: {
+                                Text("Diagnóstico local (tiempos y memoria)")
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundColor(palette.accent)
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.top, 6)
                         }
                     }
                 }
@@ -273,21 +284,33 @@ struct SettingsView: View {
                         Button("Cancelar") { showImportOptionsSheet = false }
                     }
                     ToolbarItem(placement: .navigationBarTrailing) {
-                        Button("Importar") {
-                            if let url = pendingImportURL {
-                                vm.importTranslationFile(
-                                    url: url,
-                                    customName: importName,
-                                    customCode: importCode,
-                                    language: "es"
-                                )
-                            }
+                        Button("Revisar y validar") {
+                            let url = pendingImportURL
+                            let name = importName
+                            let code = importCode
                             showImportOptionsSheet = false
+                            // Se espera a que termine de cerrarse esta hoja antes de abrir la de progreso/revisión.
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                                if let url = url {
+                                    vm.importTranslationFile(url: url, customName: name, customCode: code, language: "es")
+                                }
+                            }
                         }
                     }
                 }
             }
             .navigationViewStyle(.stack)
+        }
+        .sheet(isPresented: Binding(
+            get: { vm.importState != .idle },
+            set: { if !$0 { vm.dismissImportUI() } }
+        )) {
+            ImportReviewSheet()
+                .environmentObject(vm)
+        }
+        .sheet(isPresented: $showDiagnostics) {
+            DiagnosticsView()
+                .environmentObject(vm)
         }
         .sheet(isPresented: Binding(
             get: { backupShareURL != nil },

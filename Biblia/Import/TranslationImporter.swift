@@ -5,6 +5,11 @@ enum TranslationImportError: Error, LocalizedError {
     case unreadableFile
     case unsupportedFormat(String)
     case emptyContent
+    case cancelled
+    case validationFailed(String)
+    case integrityCheckFailed(String)
+    case alreadyInstalled(String)
+    case reservedCode(String)
 
     var errorDescription: String? {
         switch self {
@@ -14,16 +19,118 @@ enum TranslationImportError: Error, LocalizedError {
             return "Formato no compatible: \(detail)"
         case .emptyContent:
             return "El archivo no contiene versículos bíblicos válidos."
+        case .cancelled:
+            return "Importación cancelada. No se modificó ningún dato."
+        case .validationFailed(let detail):
+            return "El módulo no pasó la validación: \(detail)"
+        case .integrityCheckFailed(let detail):
+            return "La verificación de integridad falló y se revirtió la importación: \(detail)"
+        case .alreadyInstalled(let code):
+            return "\(code) ya está instalada. Confirma el reemplazo para actualizarla."
+        case .reservedCode(let code):
+            return "Las siglas \(code) pertenecen a una Biblia incluida en la app. Usa otras siglas."
         }
     }
 }
+
+// MARK: - Progreso y cancelación
+
+/// Token de cancelación seguro entre hilos. La cancelación se atiende entre fases y durante la escritura;
+/// la escritura vive en una sola transacción, así que cancelar nunca deja datos a medias.
+final class ImportCancellationToken {
+    private let lock = NSLock()
+    private var cancelled = false
+
+    func cancel() {
+        lock.lock()
+        cancelled = true
+        lock.unlock()
+    }
+
+    var isCancelled: Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return cancelled
+    }
+
+    func throwIfCancelled() throws {
+        if isCancelled { throw TranslationImportError.cancelled }
+    }
+}
+
+enum ImportPhase: String {
+    case reading
+    case validating
+    case writing
+    case indexing
+    case verifying
+
+    var title: String {
+        switch self {
+        case .reading: return "Leyendo archivo…"
+        case .validating: return "Validando 66 libros, capítulos y versículos…"
+        case .writing: return "Guardando versículos…"
+        case .indexing: return "Creando índice de búsqueda…"
+        case .verifying: return "Verificando integridad…"
+        }
+    }
+
+    private var range: ClosedRange<Double> {
+        switch self {
+        case .reading: return 0.00...0.15
+        case .validating: return 0.15...0.25
+        case .writing: return 0.25...0.75
+        case .indexing: return 0.75...0.90
+        case .verifying: return 0.90...1.00
+        }
+    }
+
+    /// Convierte el avance dentro de la fase (0...1) en avance global (0...1).
+    func global(_ local: Double) -> Double {
+        let clamped = max(0, min(1, local))
+        return range.lowerBound + (range.upperBound - range.lowerBound) * clamped
+    }
+}
+
+struct ImportProgress {
+    let phase: ImportPhase
+    let fraction: Double   // global, 0...1
+}
+
+typealias ImportProgressHandler = (ImportProgress) -> Void
+
+// MARK: - Resultado
 
 struct ParsedBibleModule {
     let version: BibleVersion
     let verses: [(vid: Int, book: Int, chapter: Int, verse: Int, text: String)]
 }
 
+/// Módulo leído y validado, listo para confirmar. Todavía no se escribió nada en la base de datos.
+struct PreparedImport {
+    let version: BibleVersion
+    let verses: [ImportVerseTuple]
+    let report: ImportValidationReport
+    let installed: BibleDatabaseManager.InstalledVersionInfo?
+
+    var isIdenticalToInstalled: Bool {
+        guard let installed = installed, let hash = installed.contentHash else { return false }
+        return !report.contentHash.isEmpty && hash == report.contentHash
+    }
+
+    var isPartial: Bool {
+        !report.missingBooks.isEmpty || (report.totals["missing_chapter"] ?? 0) > 0
+    }
+}
+
+struct ImportOutcome {
+    let version: BibleVersion
+    let report: ImportValidationReport
+    let wasUnchanged: Bool
+}
+
 enum TranslationImporter {
+    /// Compatibilidad: lee, valida y escribe en un solo paso (reemplaza una versión existente con las mismas siglas).
     static func importFile(
         at url: URL,
         into dbManager: BibleDatabaseManager,
@@ -31,49 +138,135 @@ enum TranslationImporter {
         customCode: String? = nil,
         language: String = "es"
     ) throws -> BibleVersion {
+        let prepared = try prepare(
+            at: url,
+            into: dbManager,
+            customName: customName,
+            customCode: customCode,
+            language: language
+        )
+        let outcome = try commit(prepared, replaceExisting: true, into: dbManager)
+        return outcome.version
+    }
+
+    /// Fase 1: leer + validar. No escribe nada.
+    static func prepare(
+        at url: URL,
+        into dbManager: BibleDatabaseManager,
+        customName: String? = nil,
+        customCode: String? = nil,
+        language: String = "es",
+        cancellation: ImportCancellationToken? = nil,
+        progress: ImportProgressHandler? = nil
+    ) throws -> PreparedImport {
         let accessed = url.startAccessingSecurityScopedResource()
         defer {
             if accessed { url.stopAccessingSecurityScopedResource() }
         }
 
+        progress?(ImportProgress(phase: .reading, fraction: ImportPhase.reading.global(0.05)))
+        let parsed = try DiagnosticsLog.shared.measure("import.parse", detail: url.lastPathComponent) {
+            try parseFile(at: url, into: dbManager, customName: customName, customCode: customCode, language: language)
+        }
+        try cancellation?.throwIfCancelled()
+
+        guard !parsed.verses.isEmpty else {
+            throw TranslationImportError.emptyContent
+        }
+        if dbManager.versions.contains(where: { $0.id == parsed.version.id && $0.isBundled }) {
+            throw TranslationImportError.reservedCode(parsed.version.id)
+        }
+
+        progress?(ImportProgress(phase: .validating, fraction: ImportPhase.validating.global(0.1)))
+        let report = DiagnosticsLog.shared.measure("import.validate", detail: "\(parsed.verses.count) versículos") {
+            BibleModuleValidator.validate(
+                verses: parsed.verses,
+                books: dbManager.books,
+                referenceChapterMaxVerse: dbManager.referenceChapterMaxVerse()
+            )
+        }
+        let canonical = BibleModuleValidator.canonicalized(parsed.verses)
+        try cancellation?.throwIfCancelled()
+
+        let installed = dbManager.installedVersionInfo(id: parsed.version.id)
+        progress?(ImportProgress(phase: .validating, fraction: ImportPhase.validating.global(1)))
+        return PreparedImport(version: parsed.version, verses: canonical, report: report, installed: installed)
+    }
+
+    /// Fase 2: escribir de forma atómica. Si algo falla o se cancela, la base queda exactamente como estaba.
+    static func commit(
+        _ prepared: PreparedImport,
+        replaceExisting: Bool,
+        into dbManager: BibleDatabaseManager,
+        cancellation: ImportCancellationToken? = nil,
+        progress: ImportProgressHandler? = nil
+    ) throws -> ImportOutcome {
+        guard !prepared.report.hasBlockingErrors else {
+            throw TranslationImportError.validationFailed(prepared.report.summary)
+        }
+        if prepared.isIdenticalToInstalled {
+            progress?(ImportProgress(phase: .verifying, fraction: 1))
+            return ImportOutcome(version: prepared.version, report: prepared.report, wasUnchanged: true)
+        }
+        if prepared.installed != nil && !replaceExisting {
+            throw TranslationImportError.alreadyInstalled(prepared.version.shortName)
+        }
+
+        try DiagnosticsLog.shared.measure("import.commit", detail: "\(prepared.verses.count) versículos") {
+            try dbManager.commitImportedVersion(
+                version: prepared.version,
+                verses: prepared.verses,
+                contentHash: prepared.report.contentHash,
+                isPartial: prepared.isPartial,
+                cancellation: cancellation,
+                progress: progress
+            )
+        }
+        return ImportOutcome(version: prepared.version, report: prepared.report, wasUnchanged: false)
+    }
+
+    private static func parseFile(
+        at url: URL,
+        into dbManager: BibleDatabaseManager,
+        customName: String?,
+        customCode: String?,
+        language: String
+    ) throws -> ParsedBibleModule {
         let ext = url.pathExtension.lowercased()
-        let parsed: ParsedBibleModule
+        let fallbackName = customName ?? url.deletingPathExtension().lastPathComponent
 
         switch ext {
         case "json":
             let data = try Data(contentsOf: url)
-            parsed = try parseJSONModule(
+            return try parseJSONModule(
                 data: data,
-                fallbackName: customName ?? url.deletingPathExtension().lastPathComponent,
+                fallbackName: fallbackName,
                 customCode: customCode,
                 language: language
             )
         case "xml", "zefania", "osis":
             let data = try Data(contentsOf: url)
-            parsed = try parseXMLModule(
+            return try parseXMLModule(
                 data: data,
-                fallbackName: customName ?? url.deletingPathExtension().lastPathComponent,
+                fallbackName: fallbackName,
                 customCode: customCode,
                 language: language,
                 books: dbManager.books
             )
         case "sqlite", "sqlite3", "db", "mybible":
-            parsed = try parseSQLiteModule(
+            return try parseSQLiteModule(
                 at: url,
-                fallbackName: customName ?? url.deletingPathExtension().lastPathComponent,
+                fallbackName: fallbackName,
                 customCode: customCode,
                 language: language
+            )
+        case "pdf":
+            throw TranslationImportError.unsupportedFormat(
+                "los PDF no se importan. En un PDF tipografiado los números de versículo van en el margen y un versículo puede empezar a mitad de línea, así que el texto no se puede separar con exactitud sin adivinar. Usa una fuente autorizada en .json, .xml (Zefania/OSIS) o .sqlite/.mybible."
             )
         default:
             throw TranslationImportError.unsupportedFormat("Usa archivos .json, .xml (Zefania/OSIS) o .sqlite/.db/.mybible")
         }
-
-        guard !parsed.verses.isEmpty else {
-            throw TranslationImportError.emptyContent
-        }
-
-        try dbManager.saveImportedVersion(version: parsed.version, verses: parsed.verses)
-        return parsed.version
     }
 
     // MARK: - JSON Formats (Scrollmapper & Standard Nested Format)

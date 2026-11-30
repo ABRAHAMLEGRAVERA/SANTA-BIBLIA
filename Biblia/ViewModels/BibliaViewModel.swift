@@ -37,6 +37,7 @@ final class BibliaViewModel: ObservableObject {
     @Published var interlinearPopupStrongs: StrongsEntry?
     @Published var interlinearPopupMorph: String = ""
     @Published var interlinearScrollTargetVerse: Int?
+    @Published var isInterlinearLoading: Bool = false
 
     // MARK: - Greek → Spanish Dictionary State
     @Published var dictionaryQuery: String = ""
@@ -68,7 +69,15 @@ final class BibliaViewModel: ObservableObject {
 
     private var interlinearChapterCache: [String: [Int: [InterlinearToken]]] = [:]
     private var interlinearCacheOrder: [String] = []
-    private let maxCachedInterlinearChapters = 4
+    private let maxCachedInterlinearChapters = 6
+    private var interlinearLoadGeneration = 0
+    private var interlinearPrefetching: Set<String> = []
+
+    // MARK: - Import State
+    @Published var importState: ImportUIState = .idle
+    private var pendingImport: PreparedImport?
+    private var importToken: ImportCancellationToken?
+    private var lastImportProgressPercent: Int = -1
 
     init() {
         bootstrap()
@@ -193,6 +202,7 @@ final class BibliaViewModel: ObservableObject {
         loadCurrentChapter()
 
         if isInterlinearActive {
+            beginInterlinearTransitionTimers()
             loadInterlinearChapter()
         }
 
@@ -284,34 +294,107 @@ final class BibliaViewModel: ObservableObject {
         isInterlinearActive.toggle()
         clearInterlinearHighlights()
         if isInterlinearActive {
+            beginInterlinearTransitionTimers()
             loadInterlinearChapter()
             interlinearScrollTargetVerse = highlightedVerse ?? selectedVerses.sorted().first ?? 1
+        } else {
+            interlinearLoadGeneration += 1   // invalida cualquier carga en curso
+            isInterlinearLoading = false
         }
+    }
+
+    private func beginInterlinearTransitionTimers() {
+        DiagnosticsLog.shared.begin("interlinear.first-paint")
+        DiagnosticsLog.shared.begin("interlinear.complete")
+    }
+
+    private func interlinearKey(book: Int, chapter: Int) -> String {
+        "\(book)-\(chapter)"
+    }
+
+    /// Guarda en la caché acotada (LRU: lo más reciente al final).
+    private func storeInterlinearCache(_ tokens: [Int: [InterlinearToken]], key: String) {
+        interlinearChapterCache[key] = tokens
+        interlinearCacheOrder.removeAll { $0 == key }
+        interlinearCacheOrder.append(key)
+        while interlinearCacheOrder.count > maxCachedInterlinearChapters {
+            let oldest = interlinearCacheOrder.removeFirst()
+            interlinearChapterCache.removeValue(forKey: oldest)
+        }
+    }
+
+    private func touchInterlinearCache(key: String) {
+        interlinearCacheOrder.removeAll { $0 == key }
+        interlinearCacheOrder.append(key)
     }
 
     private func loadInterlinearChapter() {
         guard let db = dbManager else { return }
         let book = currentBookId
         let chapter = currentChapter
-        let key = "\(book)-\(chapter)"
+        let key = interlinearKey(book: book, chapter: chapter)
 
         if let cached = interlinearChapterCache[key] {
+            touchInterlinearCache(key: key)
+            interlinearLoadGeneration += 1
+            isInterlinearLoading = false
             chapterInterlinearTokens = cached
+            prefetchInterlinearNeighbors(book: book, chapter: chapter)
             return
         }
 
+        // Caché fallida: se vacían los tokens del capítulo anterior (antes se mostraban tokens ajenos,
+        // alineados por número de versículo, hasta que llegaba la consulta) y se marca "cargando".
+        interlinearLoadGeneration += 1
+        let generation = interlinearLoadGeneration
+        chapterInterlinearTokens = [:]
+        isInterlinearLoading = true
+
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let loaded = db.fetchInterlinearChapter(book: book, chapter: chapter)
+            let loaded = DiagnosticsLog.shared.measure("interlinear.query", detail: key) {
+                db.fetchInterlinearChapter(book: book, chapter: chapter)
+            }
             DispatchQueue.main.async {
                 guard let self = self else { return }
-                self.interlinearChapterCache[key] = loaded
-                self.interlinearCacheOrder.append(key)
-                if self.interlinearCacheOrder.count > self.maxCachedInterlinearChapters {
-                    let oldest = self.interlinearCacheOrder.removeFirst()
-                    self.interlinearChapterCache.removeValue(forKey: oldest)
-                }
-                if self.currentBookId == book && self.currentChapter == chapter {
-                    self.chapterInterlinearTokens = loaded
+                self.storeInterlinearCache(loaded, key: key)
+                // Si el usuario ya cambió de capítulo o salió del interlineal, se descarta el resultado visible
+                // (queda en caché para uso futuro).
+                guard generation == self.interlinearLoadGeneration, self.isInterlinearActive else { return }
+                self.chapterInterlinearTokens = loaded
+                self.isInterlinearLoading = false
+                self.prefetchInterlinearNeighbors(book: book, chapter: chapter)
+            }
+        }
+    }
+
+    /// Precarga en segundo plano (prioridad baja) el capítulo anterior y el siguiente, solo mientras el interlineal está activo.
+    private func prefetchInterlinearNeighbors(book: Int, chapter: Int) {
+        guard isInterlinearActive, let db = dbManager else { return }
+        var targets: [(Int, Int)] = []
+        let maxChapter = books.first(where: { $0.id == book })?.chapters ?? chapter
+        if chapter < maxChapter {
+            targets.append((book, chapter + 1))
+        } else if book < 66 {
+            targets.append((book + 1, 1))
+        }
+        if chapter > 1 {
+            targets.append((book, chapter - 1))
+        } else if book > 1, let previousBook = books.first(where: { $0.id == book - 1 }) {
+            targets.append((book - 1, previousBook.chapters))
+        }
+
+        for (targetBook, targetChapter) in targets {
+            let key = interlinearKey(book: targetBook, chapter: targetChapter)
+            if interlinearChapterCache[key] != nil || interlinearPrefetching.contains(key) { continue }
+            interlinearPrefetching.insert(key)
+            DispatchQueue.global(qos: .utility).async { [weak self] in
+                let loaded = db.fetchInterlinearChapter(book: targetBook, chapter: targetChapter)
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    self.interlinearPrefetching.remove(key)
+                    if self.isInterlinearActive {
+                        self.storeInterlinearCache(loaded, key: key)
+                    }
                 }
             }
         }
@@ -744,29 +827,120 @@ final class BibliaViewModel: ObservableObject {
         userStore?.saveSettings(settings)
     }
 
+    // MARK: - Importación de traducciones (leer + validar → confirmar → escribir de forma atómica)
+
+    var isImportBusy: Bool { importState.isWorking }
+
+    /// Fase 1: lee y valida el archivo en segundo plano. No escribe nada; termina en una pantalla de revisión.
     func importTranslationFile(url: URL, customName: String?, customCode: String?, language: String) {
-        guard let db = dbManager else { return }
+        guard let db = dbManager, !isImportBusy else { return }
+        let token = ImportCancellationToken()
+        importToken = token
+        pendingImport = nil
+        lastImportProgressPercent = -1
+        importState = .working(title: ImportPhase.reading.title, fraction: 0, cancellable: true)
+
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
             do {
-                let imported = try TranslationImporter.importFile(
+                let prepared = try TranslationImporter.prepare(
                     at: url,
                     into: db,
                     customName: customName,
                     customCode: customCode,
-                    language: language
+                    language: language,
+                    cancellation: token,
+                    progress: { progress in
+                        DispatchQueue.main.async { self?.publishImportProgress(progress) }
+                    }
                 )
                 DispatchQueue.main.async {
                     guard let self = self else { return }
-                    self.versions = db.versions
-                    self.switchVersion(imported.id)
-                    self.showBanner("Biblia \(imported.shortName) activada")
+                    self.pendingImport = prepared
+                    self.importToken = nil
+                    self.importState = .review(prepared.reviewSummary)
                 }
             } catch {
-                DispatchQueue.main.async {
-                    self?.showBanner("Error al importar: \(error.localizedDescription)")
-                }
+                DispatchQueue.main.async { self?.finishImport(with: error) }
             }
         }
+    }
+
+    /// Fase 2: escribe el módulo revisado. Todo ocurre en una transacción; si falla o se cancela, no cambia nada.
+    func confirmPendingImport() {
+        guard let db = dbManager, let prepared = pendingImport, !isImportBusy else { return }
+        let token = ImportCancellationToken()
+        importToken = token
+        lastImportProgressPercent = -1
+        importState = .working(title: ImportPhase.writing.title, fraction: ImportPhase.writing.global(0), cancellable: true)
+
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            do {
+                let outcome = try TranslationImporter.commit(
+                    prepared,
+                    replaceExisting: true,
+                    into: db,
+                    cancellation: token,
+                    progress: { progress in
+                        DispatchQueue.main.async { self?.publishImportProgress(progress) }
+                    }
+                )
+                DispatchQueue.main.async {
+                    guard let self = self else { return }
+                    self.pendingImport = nil
+                    self.importToken = nil
+                    self.versions = db.versions
+                    if outcome.wasUnchanged {
+                        self.importState = .finished("\(outcome.version.shortName) ya estaba instalada con el mismo contenido. No se cambió nada.")
+                    } else {
+                        // El texto de esa versión pudo cambiar: se descarta la caché de capítulos antes de activarla.
+                        self.chapterCache.removeAll()
+                        self.cacheOrder.removeAll()
+                        self.switchVersion(outcome.version.id)
+                        self.importState = .finished("\(outcome.version.shortName) instalada y activada (\(outcome.report.verseCount) versículos).")
+                    }
+                }
+            } catch {
+                DispatchQueue.main.async { self?.finishImport(with: error) }
+            }
+        }
+    }
+
+    /// Cancela una importación en curso (si está leyendo o escribiendo) o descarta la revisión pendiente.
+    func cancelImport() {
+        if isImportBusy, let token = importToken {
+            token.cancel()
+        } else {
+            dismissImportUI()
+        }
+    }
+
+    func dismissImportUI() {
+        guard !isImportBusy else { return }
+        pendingImport = nil
+        importToken = nil
+        importState = .idle
+    }
+
+    private func publishImportProgress(_ progress: ImportProgress) {
+        let percent = Int(progress.fraction * 100)
+        guard percent != lastImportProgressPercent, importState.isWorking else { return }
+        lastImportProgressPercent = percent
+        importState = .working(title: progress.phase.title, fraction: progress.fraction, cancellable: true)
+    }
+
+    private func finishImport(with error: Error) {
+        importToken = nil
+        if let importError = error as? TranslationImportError, case .cancelled = importError {
+            // Cancelar la escritura revirtió la transacción: la revisión sigue válida y se puede reintentar.
+            if let prepared = pendingImport {
+                importState = .review(prepared.reviewSummary)
+            } else {
+                importState = .idle
+            }
+            showBanner("Importación cancelada. No se modificó ningún dato.")
+            return
+        }
+        importState = .failed(error.localizedDescription)
     }
 
     func deleteImportedVersion(id: String) {

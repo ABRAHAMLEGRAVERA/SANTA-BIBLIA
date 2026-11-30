@@ -192,6 +192,29 @@ final class BibleDatabaseManager {
             tokenize='unicode61 remove_diacritics 2'
         );
         """)
+        try migrateImportedSchemaIfNeeded(conn)
+    }
+
+    /// Columnas añadidas en la iteración 1 (integridad y detección de reimportaciones).
+    /// Migración aditiva: no toca datos existentes.
+    private func migrateImportedSchemaIfNeeded(_ conn: SQLiteConnection) throws {
+        let existing: Set<String> = try conn.sync { db -> Set<String> in
+            let stmt = try conn.prepare(in: db, sql: "PRAGMA table_info(versions)")
+            var names = Set<String>()
+            while stmt.step() == SQLITE_ROW {
+                names.insert(stmt.columnText(1))
+            }
+            return names
+        }
+        let additions: [(name: String, definition: String)] = [
+            ("content_hash", "TEXT"),
+            ("is_partial", "INTEGER NOT NULL DEFAULT 0"),
+            ("verse_count", "INTEGER NOT NULL DEFAULT 0"),
+            ("imported_at", "REAL NOT NULL DEFAULT 0")
+        ]
+        for column in additions where !existing.contains(column.name) {
+            try conn.execute("ALTER TABLE versions ADD COLUMN \(column.name) \(column.definition);")
+        }
     }
 
     func reloadMetadata() throws {
@@ -964,65 +987,212 @@ final class BibleDatabaseManager {
 
     // MARK: - Imported Translations Management
 
+    struct InstalledVersionInfo {
+        let verseCount: Int
+        let contentHash: String?
+        let isPartial: Bool
+    }
+
+    func installedVersionInfo(id: String) -> InstalledVersionInfo? {
+        guard let importedConn = importedConn else { return nil }
+        return try? importedConn.sync { db -> InstalledVersionInfo? in
+            let stmt = try importedConn.prepare(
+                in: db,
+                sql: "SELECT verse_count, content_hash, is_partial FROM versions WHERE id = ?"
+            )
+            stmt.bindText(1, id)
+            guard stmt.step() == SQLITE_ROW else { return nil }
+            return InstalledVersionInfo(
+                verseCount: stmt.columnInt(0),
+                contentHash: stmt.columnOptionalText(1),
+                isPartial: stmt.columnInt(2) != 0
+            )
+        }
+    }
+
+    /// Versículos por capítulo de la Biblia incluida (RV1909), solo como referencia para avisos de versificación.
+    /// Clave: libro * 1000 + capítulo.
+    func referenceChapterMaxVerse() -> [Int: Int]? {
+        guard let coreConn = coreConn else { return nil }
+        return try? coreConn.sync { db -> [Int: Int] in
+            let stmt = try coreConn.prepare(
+                in: db,
+                sql: "SELECT book * 1000 + chapter, MAX(verse) FROM verses WHERE version_id = 'RV1909' GROUP BY book, chapter"
+            )
+            var map: [Int: Int] = [:]
+            while stmt.step() == SQLITE_ROW {
+                map[stmt.columnInt(0)] = stmt.columnInt(1)
+            }
+            return map
+        }
+    }
+
+    /// Compatibilidad con código anterior: guarda sin metadatos de integridad.
     func saveImportedVersion(version: BibleVersion, verses: [(vid: Int, book: Int, chapter: Int, verse: Int, text: String)]) throws {
-        guard let importedConn = importedConn else {
+        try commitImportedVersion(
+            version: version,
+            verses: BibleModuleValidator.canonicalized(verses),
+            contentHash: nil,
+            isPartial: false
+        )
+    }
+
+    /// Escritura atómica de una traducción importada.
+    ///
+    /// - Usa una conexión de escritura propia: con WAL, la lectura y la búsqueda siguen respondiendo mientras se importa.
+    /// - Todo ocurre en una sola transacción: si algo falla o el usuario cancela, SQLite revierte y la versión anterior
+    ///   (si existía) queda intacta.
+    /// - Cada `step()` se comprueba; antes se ignoraban los errores y una escritura parcial podía confirmarse.
+    /// - El índice FTS se actualiza de forma incremental (solo esta versión), sin reconstruir el de las demás.
+    func commitImportedVersion(
+        version: BibleVersion,
+        verses: [(vid: Int, book: Int, chapter: Int, verse: Int, text: String)],
+        contentHash: String?,
+        isPartial: Bool,
+        cancellation: ImportCancellationToken? = nil,
+        progress: ImportProgressHandler? = nil
+    ) throws {
+        guard importedConn != nil else {
             throw SQLiteError.openFailed("Base de datos de importación no disponible.")
         }
+        let writer = try SQLiteConnection(
+            path: importedDBURL.path,
+            readOnly: false,
+            queueLabel: "com.biblia.import.writer"
+        )
+        let total = max(1, verses.count)
 
-        try importedConn.transaction { db in
-            let delVerses = try importedConn.prepare(in: db, sql: "DELETE FROM verses WHERE version_id = ?")
-            delVerses.bindText(1, version.id)
-            _ = delVerses.step()
+        try writer.transaction { db in
+            // 0. Si el índice FTS ya estuviera desincronizado, repararlo antes de operar sobre él.
+            try Self.ensureFTSConsistent(db: db, conn: writer)
 
-            let insVer = try importedConn.prepare(
-                in: db,
-                sql: "INSERT OR REPLACE INTO versions (id, name, short_name, language, license, source_info) VALUES (?,?,?,?,?,?)"
+            // 1. Retirar la versión anterior (índice primero, mientras las filas aún existen).
+            try Self.stepDone(
+                try writer.prepare(in: db, sql: "INSERT INTO verses_fts(verses_fts, rowid, text) SELECT 'delete', id, text FROM verses WHERE version_id = ?"),
+                db: db,
+                bind: { $0.bindText(1, version.id) }
             )
-            insVer.bindText(1, version.id)
-            insVer.bindText(2, version.name)
-            insVer.bindText(3, version.shortName)
-            insVer.bindText(4, version.language)
-            insVer.bindText(5, version.license)
-            insVer.bindText(6, version.sourceInfo)
-            _ = insVer.step()
-
-            let insVerse = try importedConn.prepare(
-                in: db,
-                sql: "INSERT OR REPLACE INTO verses (version_id, vid, book, chapter, verse, text) VALUES (?,?,?,?,?,?)"
+            try Self.stepDone(
+                try writer.prepare(in: db, sql: "DELETE FROM verses WHERE version_id = ?"),
+                db: db,
+                bind: { $0.bindText(1, version.id) }
             )
-            for v in verses {
-                insVerse.reset()
-                insVerse.bindText(1, version.id)
-                insVerse.bindInt(2, v.vid)
-                insVerse.bindInt(3, v.book)
-                insVerse.bindInt(4, v.chapter)
-                insVerse.bindInt(5, v.verse)
-                insVerse.bindText(6, v.text)
-                _ = insVerse.step()
+
+            // 2. Insertar versículos (INSERT simple: un duplicado sería un error, no un reemplazo silencioso).
+            let insert = try writer.prepare(
+                in: db,
+                sql: "INSERT INTO verses (version_id, vid, book, chapter, verse, text) VALUES (?,?,?,?,?,?)"
+            )
+            for (index, v) in verses.enumerated() {
+                if index % 500 == 0 {
+                    try cancellation?.throwIfCancelled()
+                    progress?(ImportProgress(phase: .writing, fraction: ImportPhase.writing.global(Double(index) / Double(total))))
+                }
+                insert.reset()
+                insert.bindText(1, version.id)
+                insert.bindInt(2, v.vid)
+                insert.bindInt(3, v.book)
+                insert.bindInt(4, v.chapter)
+                insert.bindInt(5, v.verse)
+                insert.bindText(6, v.text)
+                try Self.stepDone(insert, db: db)
             }
+            try cancellation?.throwIfCancelled()
 
-            let rebuild = try importedConn.prepare(in: db, sql: "INSERT INTO verses_fts(verses_fts) VALUES('rebuild')")
-            _ = rebuild.step()
+            // 3. Indexar solo esta versión.
+            progress?(ImportProgress(phase: .indexing, fraction: ImportPhase.indexing.global(0)))
+            try Self.stepDone(
+                try writer.prepare(in: db, sql: "INSERT INTO verses_fts(rowid, text) SELECT id, text FROM verses WHERE version_id = ?"),
+                db: db,
+                bind: { $0.bindText(1, version.id) }
+            )
+            try cancellation?.throwIfCancelled()
+
+            // 4. Registrar la versión con sus metadatos de integridad.
+            try Self.stepDone(
+                try writer.prepare(
+                    in: db,
+                    sql: """
+                    INSERT OR REPLACE INTO versions
+                    (id, name, short_name, language, license, source_info, content_hash, is_partial, verse_count, imported_at)
+                    VALUES (?,?,?,?,?,?,?,?,?,?)
+                    """
+                ),
+                db: db,
+                bind: { stmt in
+                    stmt.bindText(1, version.id)
+                    stmt.bindText(2, version.name)
+                    stmt.bindText(3, version.shortName)
+                    stmt.bindText(4, version.language)
+                    stmt.bindText(5, version.license)
+                    stmt.bindText(6, version.sourceInfo)
+                    stmt.bindOptionalText(7, contentHash)
+                    stmt.bindInt(8, isPartial ? 1 : 0)
+                    stmt.bindInt(9, verses.count)
+                    stmt.bindDouble(10, Date().timeIntervalSince1970)
+                }
+            )
+
+            // 5. Verificar antes de confirmar: cantidad exacta e índice consistente.
+            progress?(ImportProgress(phase: .verifying, fraction: ImportPhase.verifying.global(0)))
+            let count = try writer.prepare(in: db, sql: "SELECT COUNT(*) FROM verses WHERE version_id = ?")
+            count.bindText(1, version.id)
+            guard count.step() == SQLITE_ROW, count.columnInt(0) == verses.count else {
+                throw TranslationImportError.integrityCheckFailed("el número de versículos guardados no coincide con el importado.")
+            }
+            let integrity = try writer.prepare(in: db, sql: "INSERT INTO verses_fts(verses_fts) VALUES('integrity-check')")
+            guard integrity.step() == SQLITE_DONE else {
+                throw TranslationImportError.integrityCheckFailed("el índice de búsqueda no es consistente.")
+            }
+            progress?(ImportProgress(phase: .verifying, fraction: 1))
         }
 
         try reloadMetadata()
     }
 
     func deleteImportedVersion(id: String) throws {
-        guard !isBundledVersion(id), let importedConn = importedConn else { return }
-        try importedConn.transaction { db in
-            let d1 = try importedConn.prepare(in: db, sql: "DELETE FROM verses WHERE version_id = ?")
-            d1.bindText(1, id)
-            _ = d1.step()
-
-            let d2 = try importedConn.prepare(in: db, sql: "DELETE FROM versions WHERE id = ?")
-            d2.bindText(1, id)
-            _ = d2.step()
-
-            let rebuild = try importedConn.prepare(in: db, sql: "INSERT INTO verses_fts(verses_fts) VALUES('rebuild')")
-            _ = rebuild.step()
+        guard !isBundledVersion(id), importedConn != nil else { return }
+        let writer = try SQLiteConnection(
+            path: importedDBURL.path,
+            readOnly: false,
+            queueLabel: "com.biblia.import.writer"
+        )
+        try writer.transaction { db in
+            try Self.ensureFTSConsistent(db: db, conn: writer)
+            try Self.stepDone(
+                try writer.prepare(in: db, sql: "INSERT INTO verses_fts(verses_fts, rowid, text) SELECT 'delete', id, text FROM verses WHERE version_id = ?"),
+                db: db,
+                bind: { $0.bindText(1, id) }
+            )
+            try Self.stepDone(
+                try writer.prepare(in: db, sql: "DELETE FROM verses WHERE version_id = ?"),
+                db: db,
+                bind: { $0.bindText(1, id) }
+            )
+            try Self.stepDone(
+                try writer.prepare(in: db, sql: "DELETE FROM versions WHERE id = ?"),
+                db: db,
+                bind: { $0.bindText(1, id) }
+            )
         }
         try reloadMetadata()
+    }
+
+    /// Ejecuta una sentencia y exige SQLITE_DONE; cualquier otro código es un error (nunca se ignora).
+    private static func stepDone(_ stmt: SQLiteStatement, db: OpaquePointer, bind: ((SQLiteStatement) -> Void)? = nil) throws {
+        bind?(stmt)
+        let rc = stmt.step()
+        guard rc == SQLITE_DONE else {
+            throw SQLiteError.stepFailed("\(String(cString: sqlite3_errmsg(db))) (código \(rc))")
+        }
+    }
+
+    /// Comprueba el índice FTS; si no está sincronizado con la tabla, lo reconstruye (dentro de la misma transacción).
+    private static func ensureFTSConsistent(db: OpaquePointer, conn: SQLiteConnection) throws {
+        let check = try conn.prepare(in: db, sql: "INSERT INTO verses_fts(verses_fts) VALUES('integrity-check')")
+        if check.step() != SQLITE_DONE {
+            try stepDone(try conn.prepare(in: db, sql: "INSERT INTO verses_fts(verses_fts) VALUES('rebuild')"), db: db)
+        }
     }
 
     // MARK: - Helpers

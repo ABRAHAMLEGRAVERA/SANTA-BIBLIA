@@ -119,6 +119,8 @@ final class SQLiteConnection {
         }
         self.db = validHandle
 
+        // Espera hasta 3 s si otra conexión (p. ej. la de importación) tiene el bloqueo, en vez de fallar al instante
+        sqlite3_busy_timeout(validHandle, 3000)
         // Optimización de caché para iPad Air 2 (2 GB RAM): ~2 MB por conexión
         sqlite3_exec(validHandle, "PRAGMA cache_size = -2048;", nil, nil, nil)
         if !readOnly {
